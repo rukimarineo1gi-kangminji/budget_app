@@ -41,6 +41,10 @@ python -m budget_app --help
 python -m budget_app add --help
 python -m budget_app budget set --help
 ```
+**📷 실행 화면**
+
+![전체 명령 도움말 화면](docs/images/01_help.png)
+
 
 ### 명령 요약
 
@@ -195,6 +199,9 @@ $ python -m budget_app add
 [저장 완료] id=TX-000001
 ```
 
+**📷 실행 화면**
+![잘못 입력한 항목만 다시 묻는 add 실행 화면](docs/images/02_add_retry.png)
+
 - 잘못 입력한 항목은 오류와 힌트를 보여준 뒤 **그 항목만 다시 입력**받습니다.
 - 등록되지 않은 카테고리를 입력하면 등록된 목록과 `category add` 안내를 보여줍니다.
 
@@ -279,6 +286,9 @@ $ python -m budget_app summary --month 2024-02
 지출 TOP 3
 1) food 12000원
 ```
+
+**📷 실행 화면**
+![예산 사용률과 초과 경고가 나온 summary 실행 화면](docs/images/03_summary_warning.png)
 
 ### 5-5. 예산 설정 `budget set`
 
@@ -389,6 +399,10 @@ $ python -m budget_app import --from import.csv
 [건너뜀] 7번째 줄: 금액은 0보다 커야 합니다.
 [완료] imported=3, skipped=3
 ```
+
+**📷 실행 화면**
+![잘못된 행을 건너뛰고 가져온 import 실행 화면](docs/images/04_import_skipped.png)
+
 
 | 옵션 | 설명 |
 | --- | --- |
@@ -517,6 +531,9 @@ import는 **행 단위 부분 성공** 방식입니다. 전체를 되돌리는 �
 | `0` | 정상 종료 | 명령 함수가 끝까지 실행됨 |
 | `1` | 실행 중 오류 | `handle_errors` 데코레이터가 `AppError`, 입력 중단, 예상 못한 예외를 잡았을 때 |
 | `2` | 명령/옵션 형식 오류 | argparse가 명령 실행 **전에** 거부했을 때 |
+
+**📷 실행 화면**
+![스택트레이스 없이 원인과 힌트를 출력하고 종료 코드 1을 반환하는 화면](docs/images/05_error_exitcode.png)
 
 ### 8-4. 명령별 종료 코드 매핑
 
