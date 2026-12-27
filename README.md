@@ -84,9 +84,11 @@ $ python -m budget_app add
 
 ```text
 $ python -m budget_app list --limit 3
-TX-000006 | 2024-02-05 | expense | food | 12000 | 저녁
-TX-000004 | 2024-01-20 | expense | rent | 150000 | 1월 월세
-TX-000001 | 2024-01-15 | expense | food | 15000 | 점심
+ID        | 날짜       | 타입    | 카테고리 |    금액 | 메모
+----------+------------+---------+----------+---------+---------
+TX-000006 | 2024-02-05 | expense | food     |  12,000 | 저녁
+TX-000004 | 2024-01-20 | expense | rent     | 150,000 | 1월 월세
+TX-000001 | 2024-01-15 | expense | food     |  15,000 | 점심
 ```
 
 - 날짜 최신순으로 출력합니다. 같은 날짜는 나중에 저장한 거래가 먼저입니다.
@@ -184,7 +186,9 @@ $ python -m budget_app category remove
 ```text
 $ python -m budget_app update --id TX-000003 --amount 25000 --memo 버스
 [수정 완료] id=TX-000003
-TX-000003 | 2024-01-12 | expense | transport | 25000 | 버스
+ID        | 날짜       | 타입    | 카테고리  |   금액 | 메모
+----------+------------+---------+-----------+--------+-----
+TX-000003 | 2024-01-12 | expense | transport | 25,000 | 버스
 ```
 
 - **옵션 방식**으로 고정했습니다. `--id`는 필수이고, 입력한 옵션의 항목만 바꿉니다.
@@ -403,7 +407,9 @@ budget_app/
     ├── repository.py        # 파일 읽기/쓰기
     ├── models.py            # Transaction 데이터 구조
     ├── validators.py        # 입력 검증, AppError
-    └── decorators.py        # 예외 처리, 실행 시간 로그
+    ├── decorators.py        # 예외 처리, 실행 시간 로그
+    ├── decorators.py        # 예외 처리, 실행 시간 로그
+    └── formatters.py        # 표 출력 형식 (열 정렬)
 ```
 
 ### 6-3. 계층별 책임
@@ -581,4 +587,97 @@ update, delete, 카테고리 삭제, 같은 달의 예산 변경은 모두 `writ
 
 원본을 `"w"` 모드로 바로 열어 쓰면 여는 순간 내용이 비워지기 때문에, 중간에 실패하면 데이터를 잃습니다. 임시 파일 방식은 교체 직전까지 원본을 건드리지 않습니다.
 
-**검증:** 거래 3건을 다시 쓰는 도중 세 번째 줄에서 일부러 오류를 냈을 때, 원본 내용이 그대로이고 임시 파일도 남지 않는 것을 확인했습니다.
+**검증:** 거래 3건을 다시 쓰는 도중 세 번째 줄에서 일부러 오류를 내는 확인용 스크립트를 실행했습니다. (확인용이라 저장소에는 포함하지 않았습니다.)
+
+```text
+PS D:\budget_app> python test_atomic.py
+저장 전 거래 수: 3
+오류 발생: 세 번째 줄을 쓰다가 일부러 낸 오류
+원본이 그대로인가? True
+임시 파일이 남아 있나? False
+```
+
+<details>
+<summary><b>확인용 스크립트 보기</b></summary>
+
+```python
+import unicodedata
+from collections.abc import Sequence
+
+from budget_app.models import Transaction
+
+# 거래 표의 열 이름과 정렬 방향 ("<" 왼쪽 정렬, ">" 오른쪽 정렬)
+TRANSACTION_HEADERS: list[str] = ["ID", "날짜", "타입", "카테고리", "금액", "메모"]
+TRANSACTION_ALIGNS: list[str] = ["<", "<", "<", "<", ">", "<"]
+
+
+def display_width(text: str) -> int:
+    """터미널 화면에서 차지하는 칸 수. 한글처럼 넓은 글자는 2칸으로 센다."""
+    return sum(2 if unicodedata.east_asian_width(char) in ("W", "F") else 1 for char in text)
+
+
+def pad(text: str, width: int, align: str = "<") -> str:
+    """화면 너비가 width칸이 되도록 공백을 채운다."""
+    space = " " * (width - display_width(text))
+    return space + text if align == ">" else text + space
+
+
+def format_table(
+    headers: Sequence[str],
+    rows: Sequence[Sequence[str]],
+    aligns: Sequence[str],
+) -> str:
+    """헤더, 구분선, 행들을 열 너비에 맞춰 정렬한 표 글자를 만든다."""
+    widths = [display_width(header) for header in headers]
+    for row in rows:
+        for index, cell in enumerate(row):
+            widths[index] = max(widths[index], display_width(cell))
+
+    def make_line(cells: Sequence[str]) -> str:
+        padded = [pad(cell, widths[index], aligns[index]) for index, cell in enumerate(cells)]
+        return " | ".join(padded).rstrip()
+
+    separator = "-+-".join("-" * width for width in widths)
+    lines = [make_line(headers), separator]
+    lines.extend(make_line(row) for row in rows)
+    return "\n".join(lines)
+
+
+def format_transactions(transactions: Sequence[Transaction]) -> str:
+    """거래 목록을 표 글자로 만든다."""
+    rows = [
+        [t.id, t.date, t.type, t.category, f"{t.amount:,}", t.memo]
+        for t in transactions
+    ]
+    return format_table(TRANSACTION_HEADERS, rows, TRANSACTION_ALIGNS)
+```
+
+</details>
+
+### 10-2. 출력 테이블 정렬
+
+`list`, `search`, `update`의 결과를 헤더와 구분선이 있는 표로 출력합니다. 외부 라이브러리 없이 문자열 정렬로 구현했습니다.
+
+- 각 열의 너비는 그 열에서 **가장 넓은 값**에 맞춥니다.
+- 금액은 오른쪽 정렬하고 천 단위 쉼표를 넣습니다. (`3,000,000`)
+- 한글은 터미널에서 영문보다 두 칸을 차지하므로, `len()` 대신 `unicodedata.east_asian_width()`로 **화면 너비**를 계산합니다. (넓은 글자 `W`/`F`는 2칸, 나머지는 1칸)
+
+**포맷터 분리:** 표를 만드는 일은 `formatters.py`가, 화면 출력은 `cli.py`가 맡습니다. `format_table(headers, rows, aligns)`는 거래뿐 아니라 어떤 표든 만들 수 있고, `print()` 없이 글자만 돌려주므로 출력 모양을 바꿀 때 명령 함수를 고치지 않아도 됩니다.
+
+**바꾸기 전 / 후**
+
+```text
+# 전: 값 길이에 따라 세로줄이 어긋남
+TX-000002 | 2024-01-14 | income | salary | 3000000 |
+TX-000003 | 2024-01-12 | expense | transport | 20000 | 버스
+
+# 후: 열 너비를 맞추고 금액은 오른쪽 정렬
+ID        | 날짜       | 타입    | 카테고리  |      금액 | 메모
+----------+------------+---------+-----------+-----------+-----
+TX-000002 | 2024-01-14 | income  | salary    | 3,000,000 |
+TX-000003 | 2024-01-12 | expense | transport |    20,000 | 버스
+```
+
+**📷 실행 화면**
+
+![열이 정렬된 list 실행 화면](docs/images/06_list_table.png)

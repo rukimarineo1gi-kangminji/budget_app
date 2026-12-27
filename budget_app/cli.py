@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from budget_app.decorators import handle_errors, measure_time
-from budget_app.models import Transaction
+from budget_app.formatters import format_transactions
 from budget_app.repository import DEFAULT_DATA_DIR
 from budget_app.services import LedgerService
 from budget_app.validators import (
@@ -22,7 +22,7 @@ DEFAULT_SUMMARY_TOP = 3
 
 
 # ──────────────────────────────
-# 임시 함수: 아직 구현하지 않은 명령
+# 입력 도우미
 # ──────────────────────────────
 
 def _ask(prompt: str, convert: Callable[[str], Any]) -> Any:
@@ -35,13 +35,6 @@ def _ask(prompt: str, convert: Callable[[str], Any]) -> Any:
             print(f"[오류] {error.message}", file=sys.stderr)
             if error.hint:
                 print(f"[힌트] {error.hint}", file=sys.stderr)
-
-def _format_transaction(transaction: Transaction) -> str:
-    """거래 1건을 한 줄 글자로 만든다."""
-    return (
-        f"{transaction.id} | {transaction.date} | {transaction.type} | "
-        f"{transaction.category} | {transaction.amount} | {transaction.memo}"
-    )
 
 
 # ──────────────────────────────
@@ -74,8 +67,7 @@ def cmd_list(args: argparse.Namespace) -> int:
     if not transactions:
         print("거래 내역이 없습니다.")
         return 0
-    for transaction in transactions:
-        print(_format_transaction(transaction))
+    print(format_transactions(transactions))
     return 0
 
 
@@ -94,8 +86,7 @@ def cmd_search(args: argparse.Namespace) -> int:
     if not results:
         print("조건에 맞는 거래가 없습니다.")
         return 0
-    for transaction in results:
-        print(_format_transaction(transaction))
+    print(format_transactions(results))
     return 0
 
 
@@ -179,7 +170,7 @@ def cmd_update(args: argparse.Namespace) -> int:
         tags=args.tags,
     )
     print(f"[수정 완료] id={updated.id}")
-    print(_format_transaction(updated))
+    print(format_transactions([updated]))
     return 0
 
 
