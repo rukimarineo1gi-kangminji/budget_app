@@ -1,11 +1,15 @@
 import unicodedata
 from collections.abc import Sequence
 
-from budget_app.models import Transaction
+from budget_app.models import RecurringRule, Transaction
 
 # 거래 표의 열 이름과 정렬 방향 ("<" 왼쪽 정렬, ">" 오른쪽 정렬)
 TRANSACTION_HEADERS: list[str] = ["ID", "날짜", "타입", "카테고리", "금액", "메모"]
 TRANSACTION_ALIGNS: list[str] = ["<", "<", "<", "<", ">", "<"]
+
+# 반복 내역 표의 열 이름과 정렬 방향
+RECURRING_HEADERS: list[str] = ["ID", "매월", "타입", "카테고리", "금액", "메모", "생성한 달"]
+RECURRING_ALIGNS: list[str] = ["<", ">", "<", "<", ">", "<", "<"]
 
 
 def display_width(text: str) -> int:
@@ -47,3 +51,12 @@ def format_transactions(transactions: Sequence[Transaction]) -> str:
         for t in transactions
     ]
     return format_table(TRANSACTION_HEADERS, rows, TRANSACTION_ALIGNS)
+
+
+def format_recurring_rules(rules: Sequence[RecurringRule]) -> str:
+    """반복 규칙 목록을 표 글자로 만든다."""
+    rows = [
+        [r.id, f"{r.day}일", r.type, r.category, f"{r.amount:,}", r.memo, ", ".join(r.applied_months) or "-"]
+        for r in rules
+    ]
+    return format_table(RECURRING_HEADERS, rows, RECURRING_ALIGNS)

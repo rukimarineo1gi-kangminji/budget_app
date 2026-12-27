@@ -1,10 +1,11 @@
 import csv
 import json
+import zipfile
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-from budget_app.models import Transaction
+from budget_app.models import RecurringRule, Transaction
 from budget_app.validators import AppError
 
 DEFAULT_DATA_DIR = Path("data") # 기본 저장 폴더는 data
@@ -101,6 +102,26 @@ def read_csv(path: Path, required_columns: list[str]) -> Iterator[tuple[int, dic
         raise AppError(
             f"CSV 파일을 UTF-8로 읽을 수 없습니다: {path}",
             "파일을 UTF-8 인코딩으로 저장한 뒤 다시 시도하세요.",
+        ) from None
+
+def create_backup_zip(paths: list[Path], backup_path: Path) -> None:
+    """여러 파일을 zip 파일 하나로 묶는다. 같은 이름의 백업이 이미 있으면 오류를 낸다."""
+    backup_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with zipfile.ZipFile(backup_path, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path in paths:
+                archive.write(path, arcname=path.name)
+    except FileExistsError:
+        raise AppError(
+            f"같은 이름의 백업 파일이 이미 있습니다: {backup_path}",
+            "1초 뒤에 다시 실행하세요.",
+        ) from None
+    except OSError:
+        if backup_path.exists():
+            backup_path.unlink()
+        raise AppError(
+            f"백업 파일을 만들 수 없습니다: {backup_path}",
+            "저장 폴더의 쓰기 권한과 남은 용량을 확인하세요.",
         ) from None
 
 
@@ -244,3 +265,41 @@ class TransactionRepository:
             (t.to_dict() for t in self.iter_all() if t.id != transaction_id),
         )
         return True
+
+
+# ──────────────────────────────
+# 반복 내역 저장소 (보너스과제)
+# ──────────────────────────────
+
+RECURRING_PREFIX = "RC-"
+
+
+class RecurringStore:
+    """recurring.jsonl 파일을 관리한다."""
+
+    def __init__(self, data_dir: Path = DEFAULT_DATA_DIR) -> None:
+        self.path = data_dir / "recurring.jsonl"
+        ensure_file(self.path)
+
+    def list_all(self) -> list[RecurringRule]:
+        """등록된 반복 규칙 목록을 돌려준다."""
+        return [RecurringRule.from_dict(record) for record in read_jsonl(self.path)]
+
+    def next_id(self) -> str:
+        """가장 큰 번호 + 1로 새 규칙 id를 만든다. 예: RC-001"""
+        max_number = 0
+        for rule in self.list_all():
+            try:
+                number = int(rule.id.removeprefix(RECURRING_PREFIX))
+            except ValueError:
+                continue
+            max_number = max(max_number, number)
+        return f"{RECURRING_PREFIX}{max_number + 1:03d}"
+
+    def add(self, rule: RecurringRule) -> None:
+        """규칙을 파일 끝에 추가한다."""
+        append_jsonl(self.path, rule.to_dict())
+
+    def save_all(self, rules: list[RecurringRule]) -> None:
+        """규칙 전체를 안전하게 다시 쓴다. (생성한 달 기록을 남길 때 사용)"""
+        write_jsonl_atomic(self.path, (rule.to_dict() for rule in rules))

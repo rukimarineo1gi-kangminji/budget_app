@@ -85,3 +85,15 @@ def validate_category(value: str, categories: list[str]) -> str:
 def parse_tags(value: str) -> list[str]:
     """쉼표로 구분된 문자열을 태그 목록으로 바꾼다. 빈 태그는 버린다."""
     return [tag.strip() for tag in value.split(",") if tag.strip()]
+
+
+def validate_day(value: str) -> int:
+    """매월 며칠인지(1~31) 검사하고 정수로 돌려준다."""
+    value = value.strip()
+    try:
+        day = int(value)
+    except ValueError:
+        raise AppError("날짜(일)는 숫자로 입력해야 합니다.", "1부터 31 사이의 숫자를 입력하세요. 예: 25") from None
+    if not 1 <= day <= 31:
+        raise AppError("날짜(일)는 1부터 31 사이여야 합니다.", "예: 25 (없는 날짜는 그 달의 마지막 날로 생성됩니다)")
+    return day

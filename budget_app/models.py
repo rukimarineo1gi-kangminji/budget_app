@@ -33,3 +33,34 @@ class Transaction:
             memo=data.get("memo", ""),
             tags=list(data.get("tags", [])),
         )
+
+@dataclass
+class RecurringRule:
+    """반복 내역 규칙 1건 (예: 매월 25일 월급)"""
+
+    id: str
+    type: str
+    day: int
+    amount: int
+    category: str
+    memo: str = ""
+    tags: list[str] = field(default_factory=list)
+    applied_months: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        """RecurringRule 객체를 파일 저장용 딕셔너리로 바꾼다."""
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "RecurringRule":
+        """파일에서 읽은 딕셔너리를 RecurringRule 객체로 바꾼다."""
+        return cls(
+            id=data["id"],
+            type=data["type"],
+            day=int(data["day"]),
+            amount=int(data["amount"]),
+            category=data["category"],
+            memo=data.get("memo", ""),
+            tags=list(data.get("tags", [])),
+            applied_months=list(data.get("applied_months", [])),
+        )

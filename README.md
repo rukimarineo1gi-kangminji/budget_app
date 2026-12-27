@@ -52,6 +52,8 @@ python -m budget_app summary --month 2024-01     # 월별 요약
 | 거래 삭제 | `delete --id <id>` | 옵션 |
 | 내보내기 | `export --out <csv> [--month] [--from] [--to]` | 옵션 |
 | 가져오기 | `import --from <csv>` | 옵션 |
+| 백업 (보너스과제) | `backup` | - |
+| 반복 내역 (보너스) | `recurring add` / `recurring list` / `recurring apply --month YYYY-MM` | add는 대화형, apply는 옵션 |
 
 - 모든 명령은 `--help`로 사용법을 볼 수 있습니다. (예: `python -m budget_app budget set --help`)
 - 모든 명령에 `--data-dir <폴더>`를 붙여 저장 폴더를 바꿀 수 있습니다. 기본값은 `data`입니다.
@@ -222,6 +224,7 @@ $ python -m budget_app delete --id TX-000007
 | `transactions.jsonl` | 거래 내역 | `{"id": "TX-000001", "type": "expense", "date": "2024-01-15", "amount": 15000, "category": "food", "memo": "점심", "tags": ["meal"]}` |
 | `categories.jsonl` | 카테고리 | `{"name": "food"}` |
 | `budgets.jsonl` | 월별 예산 | `{"month": "2024-01", "amount": 500000}` |
+| `recurring.jsonl` | 반복 내역 규칙 (보너스) | `{"id": "RC-001", "type": "income", "day": 25, "amount": 3000000, "category": "salary", "memo": "월급", "tags": [], "applied_months": ["2024-02"]}` |
 
 ### 3-2. 거래 필드
 
@@ -571,6 +574,7 @@ transactions.jsonl → read_jsonl() → iter_all() → filter_transactions() →
 - **id 재사용:** id는 "가장 큰 번호 + 1"이라, 가장 마지막 번호를 삭제하면 그 번호가 다시 쓰일 수 있습니다. 저장된 거래끼리는 항상 유일합니다.
 - **import 중복:** 같은 CSV를 두 번 가져오면 거래가 중복 추가됩니다.
 - **파일 잠김(Windows):** 저장 파일이나 CSV를 엑셀 등으로 열어 두면 저장할 수 없다는 오류가 납니다. 파일을 닫고 다시 실행합니다.
+- **반복 규칙의 카테고리:** 카테고리 삭제 시 거래에서 쓰는지만 확인하므로, 반복 규칙만 쓰는 카테고리는 삭제할 수 있습니다. 이 경우 apply에서 그 규칙을 건너뜁니다.
 
 
 ---
@@ -681,3 +685,74 @@ TX-000003 | 2024-01-12 | expense | transport |    20,000 | 버스
 **📷 실행 화면**
 
 ![열이 정렬된 list 실행 화면](docs/images/06_list_table.png)
+
+### 10-3. 백업 기능
+
+```text
+$ python -m budget_app backup
+[완료] 백업 파일: data\backups\backup_20261227_122656.zip
+포함된 파일: transactions.jsonl, categories.jsonl, budgets.jsonl, recurring.jsonl
+```
+
+**📷 실행 화면**
+
+![backup 명령 실행 화면](docs/images/07_backup_run.png)
+
+- 저장 파일 4개를 **같은 시점의 zip 파일 하나**로 묶어 `data/backups/`에 저장합니다. (`--data-dir`을 바꾸면 그 폴더의 `backups/`)
+- 파일 이름은 `backup_연월일_시분초.zip`이라 이름순 정렬이 곧 시간순입니다.
+- 같은 초에 두 번 실행해 이름이 겹치면, 기존 백업을 덮어쓰지 않고 오류로 알립니다. (`"x"` 모드)
+- 백업 도중 실패하면 반쯤 만들어진 zip 파일은 지웁니다.
+
+**📷 백업 폴더와 zip 파일 내용**
+
+![타임스탬프가 붙은 백업 zip 파일 목록](docs/images/08_backup_folder.png)
+
+![백업 zip 안에 들어 있는 저장 파일 3개](docs/images/09_backup_zip_inside.png)
+
+**복구 방법**
+
+1. 되돌리고 싶은 시점의 zip 파일을 압축 해제합니다.
+2. 풀린 파일을 `data` 폴더에 복사해 덮어씁니다. (일부 파일만 복구할 수도 있습니다)
+
+**📷 복구 확인** (삭제 전 → 삭제 후 → 백업으로 복구 후)
+
+![거래를 삭제한 뒤 백업으로 복구한 화면](docs/images/10_backup_restore.png)
+
+### 10-4. 반복 내역 기능
+
+월급, 월세처럼 매달 반복되는 내역을 **규칙**으로 등록해 두고, 원하는 달에 규칙대로 거래를 생성합니다.
+
+```text
+$ python -m budget_app recurring list
+ID     | 매월 | 타입    | 카테고리 |      금액 | 메모 | 생성한 달
+-------+------+---------+----------+-----------+------+----------
+RC-001 | 25일 | income  | salary   | 3,000,000 | 월급 | -
+RC-002 | 31일 | expense | rent     |   500,000 | 월세 | -
+
+$ python -m budget_app recurring apply --month 2024-02
+ID        | 날짜       | 타입    | 카테고리 |      금액 | 메모
+----------+------------+---------+----------+-----------+-----
+TX-000001 | 2024-02-25 | income  | salary   | 3,000,000 | 월급
+TX-000002 | 2024-02-29 | expense | rent     |   500,000 | 월세
+[완료] created=2, skipped=0
+```
+
+| 명령 | 설명 |
+| --- | --- |
+| `recurring add` | 규칙 등록 (대화형: 매월 며칠, 타입, 카테고리, 금액, 메모, 태그) |
+| `recurring list` | 등록한 규칙과 이미 생성한 달 확인 |
+| `recurring apply --month YYYY-MM` | 그 달의 거래를 규칙대로 생성 |
+
+**생성 규칙과 예외 처리**
+
+| 상황 | 처리 |
+| --- | --- |
+| 그 달에 없는 날짜 (31일 규칙의 2월, 4월 등) | 그 달의 **마지막 날**로 생성 (2024-02 → 29일, 2024-04 → 30일) |
+| 이미 생성한 달에 다시 apply | 규칙의 `applied_months`를 보고 **건너뜀** (중복 방지) |
+| 규칙의 카테고리가 삭제됨 | 그 규칙만 건너뛰고 사유 출력, 나머지 규칙은 생성 |
+| 등록된 규칙이 없음 | 오류와 `recurring add` 안내 (종료 코드 1) |
+| 매월 며칠에 1~31 밖의 값 | 다시 입력 요청 |
+
+- 날짜는 `calendar.monthrange()`로 구한 그 달의 날짜 수와 규칙의 날 중 **작은 값**(`min`)을 씁니다. 윤년도 자동으로 계산됩니다.
+- 생성한 달 기록은 거래를 모두 만든 뒤 원자적 교체로 한 번에 저장합니다.
+- **제한:** 거래를 추가한 뒤 생성한 달을 기록하기 전에 프로그램이 강제 종료되면, 다음 apply 때 그 달이 다시 생성될 수 있습니다.

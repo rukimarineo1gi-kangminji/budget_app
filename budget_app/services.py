@@ -1,15 +1,19 @@
+import calendar
 import heapq
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from budget_app.models import Transaction
+from budget_app.models import RecurringRule, Transaction
 from budget_app.repository import (
     DEFAULT_DATA_DIR,
     BudgetStore,
     CategoryStore,
+    RecurringStore,
     TransactionRepository,
+    create_backup_zip,
     format_id,
     read_csv,
     write_csv,
@@ -125,6 +129,7 @@ class LedgerService:
         self.categories = CategoryStore(data_dir)
         self.budgets = BudgetStore(data_dir)
         self.transactions = TransactionRepository(data_dir)
+        self.recurring = RecurringStore(data_dir)
 
     # ── 카테고리 ──
 
@@ -370,3 +375,82 @@ class LedgerService:
             imported += 1
 
         return imported, skipped
+
+        # ── 백업 ──
+
+    def backup(self, now: datetime | None = None) -> tuple[Path, list[str]]:
+        """저장 파일 3개를 타임스탬프가 붙은 zip 파일 하나로 백업한다."""
+        now = now or datetime.now()
+        paths = [self.transactions.path, self.categories.path, self.budgets.path, self.recurring.path]
+        backup_dir = self.transactions.path.parent / "backups"
+        backup_path = backup_dir / f"backup_{now:%Y%m%d_%H%M%S}.zip"
+        create_backup_zip(paths, backup_path)
+        return backup_path, [path.name for path in paths]
+
+        # ── 반복 내역 (보너스과제) ──
+
+    def add_recurring(
+        self,
+        day: int,
+        tx_type: str,
+        category: str,
+        amount: int,
+        memo: str = "",
+        tags: list[str] | None = None,
+    ) -> RecurringRule:
+        """반복 규칙을 등록하고, 등록한 규칙을 돌려준다."""
+        validate_category(category, self.list_categories())
+        rule = RecurringRule(
+            id=self.recurring.next_id(),
+            type=tx_type,
+            day=day,
+            amount=amount,
+            category=category,
+            memo=memo,
+            tags=tags or [],
+        )
+        self.recurring.add(rule)
+        return rule
+
+    def list_recurring(self) -> list[RecurringRule]:
+        """등록된 반복 규칙 목록을 돌려준다."""
+        return self.recurring.list_all()
+
+    def apply_recurring(self, month: str) -> tuple[list[Transaction], list[str]]:
+        """규칙대로 해당 월의 거래를 만든다. (만든 거래 목록, 건너뛴 사유 목록)을 돌려준다."""
+        month = validate_month(month)
+        rules = self.recurring.list_all()
+        if not rules:
+            raise AppError("등록된 반복 내역이 없습니다.", "recurring add로 먼저 반복 내역을 등록하세요.")
+
+        year, month_number = int(month[:4]), int(month[5:])
+        last_day = calendar.monthrange(year, month_number)[1]
+        categories = self.list_categories()
+        number = self.transactions.next_number()
+        created: list[Transaction] = []
+        skipped: list[str] = []
+
+        for rule in rules:
+            if month in rule.applied_months:
+                skipped.append(f"{rule.id}: {month}에 이미 생성했습니다.")
+                continue
+            if rule.category not in categories:
+                skipped.append(f"{rule.id}: 카테고리 '{rule.category}'가 등록되어 있지 않습니다.")
+                continue
+            transaction = Transaction(
+                id=format_id(number),
+                type=rule.type,
+                date=f"{month}-{min(rule.day, last_day):02d}",
+                amount=rule.amount,
+                category=rule.category,
+                memo=rule.memo,
+                tags=list(rule.tags),
+            )
+            self.transactions.add(transaction)
+            rule.applied_months.append(month)
+            created.append(transaction)
+            number += 1
+
+        if created:
+            self.recurring.save_all(rules)
+        return created, skipped

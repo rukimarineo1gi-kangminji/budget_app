@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from budget_app.decorators import handle_errors, measure_time
-from budget_app.formatters import format_transactions
+from budget_app.formatters import format_recurring_rules, format_transactions
 from budget_app.repository import DEFAULT_DATA_DIR
 from budget_app.services import LedgerService
 from budget_app.validators import (
@@ -14,6 +14,7 @@ from budget_app.validators import (
     validate_amount,
     validate_category,
     validate_date,
+    validate_day,
     validate_type,
 )
 
@@ -208,6 +209,57 @@ def cmd_export(args: argparse.Namespace) -> int:
     print(f"[완료] {out_path} ({count} records)")
     return 0
 
+@handle_errors
+@measure_time
+def cmd_backup(args: argparse.Namespace) -> int:
+    service = LedgerService(args.data_dir)
+    backup_path, file_names = service.backup()
+    print(f"[완료] 백업 파일: {backup_path}")
+    print(f"포함된 파일: {', '.join(file_names)}")
+    return 0
+
+@handle_errors
+@measure_time
+def cmd_recurring_add(args: argparse.Namespace) -> int:
+    service = LedgerService(args.data_dir)
+    categories = service.list_categories()
+
+    day = _ask("매월 며칠(1~31): ", validate_day)
+    tx_type = _ask("타입(income/expense): ", validate_type)
+    category = _ask("카테고리: ", lambda value: validate_category(value, categories))
+    amount = _ask("금액(양수): ", validate_amount)
+    memo = input("메모(선택): ").strip()
+    tags = parse_tags(input("태그(쉼표로 구분, 없으면 엔터): "))
+
+    rule = service.add_recurring(day, tx_type, category, amount, memo, tags)
+    print(f"[저장 완료] id={rule.id} (매월 {rule.day}일)")
+    return 0
+
+
+@handle_errors
+@measure_time
+def cmd_recurring_list(args: argparse.Namespace) -> int:
+    service = LedgerService(args.data_dir)
+    rules = service.list_recurring()
+    if not rules:
+        print("등록된 반복 내역이 없습니다.")
+        return 0
+    print(format_recurring_rules(rules))
+    return 0
+
+
+@handle_errors
+@measure_time
+def cmd_recurring_apply(args: argparse.Namespace) -> int:
+    service = LedgerService(args.data_dir)
+    created, skipped = service.apply_recurring(args.month)
+    for message in skipped:
+        print(f"[건너뜀] {message}", file=sys.stderr)
+    if created:
+        print(format_transactions(created))
+    print(f"[완료] created={len(created)}, skipped={len(skipped)}")
+    return 0
+
 
 # ──────────────────────────────
 # 명령어와 옵션 등록
@@ -306,6 +358,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--from", dest="date_from", metavar="YYYY-MM-DD", help="시작 날짜")
     p.add_argument("--to", dest="date_to", metavar="YYYY-MM-DD", help="끝 날짜")
     p.set_defaults(func=cmd_export)
+
+    # backup (보너스과제)
+    p = commands.add_parser("backup", parents=[common], help="데이터 백업 (타임스탬프가 붙은 zip 파일)")
+    p.set_defaults(func=cmd_backup)
+
+    # recurring add / list / apply (보너스과제)
+    p = commands.add_parser("recurring", help="반복 내역 관리")
+    recurring_commands = p.add_subparsers(dest="recurring_command", required=True, metavar="<action>")
+    sp = recurring_commands.add_parser("add", parents=[common], help="반복 내역 등록 (대화형 입력)")
+    sp.set_defaults(func=cmd_recurring_add)
+    sp = recurring_commands.add_parser("list", parents=[common], help="반복 내역 목록")
+    sp.set_defaults(func=cmd_recurring_list)
+    sp = recurring_commands.add_parser("apply", parents=[common], help="반복 내역으로 해당 월 거래 생성")
+    sp.add_argument("--month", required=True, metavar="YYYY-MM", help="거래를 생성할 월")
+    sp.set_defaults(func=cmd_recurring_apply)
 
     return parser
 
