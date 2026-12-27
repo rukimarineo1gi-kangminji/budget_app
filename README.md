@@ -3,8 +3,56 @@
 **Python 콘솔 가계부 프로그램**입니다. 터미널에서 수입과 지출을 기록하고, 검색하고, 월별로 요약합니다.
 
 - Python 3.10 이상, **표준 라이브러리만 사용** (`pip install` 불필요)
-- 데이터는 JSONL 파일 3개에 영구 저장
+- 데이터는 JSONL 파일 4개에 영구 저장
 - 거래 파일은 제너레이터로 **한 줄씩 스트리밍** 처리
+
+## 구현 체크리스트
+
+미션 기술서의 요구사항과 보너스 과제를 모두 구현했습니다. 각 항목의 **설명** 링크를 누르면 해당 섹션으로 이동합니다.
+
+### 필수 기능 (10개)
+
+| | 기능 | 명령 | 설명 |
+| :---: | --- | --- | --- |
+| ✅ | 거래 추가 | `add` (대화형) | [2-1](#2-1-add--거래-추가) |
+| ✅ | 거래 목록 | `list --limit N` (최신순, 스트리밍) | [2-2](#2-2-list--거래-목록) |
+| ✅ | 거래 검색 | `search --from --to --category --type --q --tag` | [2-3](#2-3-search--거래-검색) |
+| ✅ | 월별 요약 | `summary --month --top` | [2-4](#2-4-summary--월별-요약) |
+| ✅ | 예산 설정/조회 | `budget set` + summary의 사용률·초과 경고 | [2-5](#2-5-budget-set--예산-설정) |
+| ✅ | 카테고리 관리 | `category add/list/remove` (사용 중 삭제 차단) | [2-6](#2-6-category--카테고리-관리) |
+| ✅ | 거래 수정 | `update --id ...` (옵션 방식 고정) | [2-7](#2-7-update--거래-수정) |
+| ✅ | 거래 삭제 | `delete --id` (없는 id 처리) | [2-8](#2-8-delete--거래-삭제) |
+| ✅ | 내보내기 | `export --out --month / --from --to` | [4-2](#4-2-export--내보내기) |
+| ✅ | 가져오기 | `import --from` (처리 건수 출력) | [4-3](#4-3-import--가져오기) |
+
+### 필수 조건
+
+| | 요구사항 | 구현 내용 | 설명 |
+| :---: | --- | --- | --- |
+| ✅ | 저장 파일 3개 이상 | JSONL 4개 (transactions, categories, budgets, recurring) | [3-1](#3-1-저장-파일) |
+| ✅ | README 필수 내용 | 실행 방법, 저장 위치·형식, 명령 예시, CSV 스키마 | [1](#1-빠른-시작) · [3](#3-데이터-저장) · [4-1](#4-1-형식) |
+| ✅ | 실행 방식과 도움말 | `python -m budget_app`, 모든 명령 `--help` | [1-1](#1-1-전체-명령) |
+| ✅ | 입력 방식 | 기본 대화형, 조회·입출력 명령은 옵션 | [6-1](#6-1-결정-사항) |
+| ✅ | 옵션 표기 통일 | `--limit`처럼 `--`로 통일 | [6-1](#6-1-결정-사항) |
+| ✅ | 데이터 모델 | `@dataclass` Transaction, 클래스 2개 이상 | [3-2](#3-2-거래-필드) · [6-4](#6-4-주요-클래스) |
+| ✅ | 입력 검증 | 날짜, 금액(양수), type, 등록된 category | [5](#5-오류-처리와-종료-코드) |
+| ✅ | 초기 실행 처리 | 파일 자동 생성, 기본 카테고리 자동 생성 | [3-3](#3-3-처음-실행할-때와-다시-실행할-때) |
+| ✅ | update/delete 안정성 | 임시 파일에 쓴 뒤 원자적 교체 | [3-4](#3-4-안전한-저장) |
+| ✅ | 제너레이터 스트리밍 | `yield`로 한 줄씩 처리 | [8](#8-스트리밍과-성능) |
+| ✅ | 데코레이터 | 예외 처리, 실행 시간 로그 (명령 16개 전부 적용) | [6-5](#6-5-공통-관심사-분리) |
+| ✅ | 타입 힌트 | 모든 함수의 매개변수·반환값 | [7](#7-타입-힌트) |
+| ✅ | 오류 처리와 종료 코드 | 원인 + 힌트 출력, 정상 0 / 오류 1·2 | [5](#5-오류-처리와-종료-코드) |
+| ✅ | 모듈 분리 | CLI / 서비스 / 저장소 / 모델 등 7개 모듈 | [6-2](#6-2-폴더-구조) |
+| ✅ | 개발 환경 | Python 3.10 이상, 표준 라이브러리만 사용 | [1](#1-빠른-시작) |
+
+### 보너스 과제 (4개)
+
+| | 보너스 | 구현 내용 | 설명 |
+| :---: | --- | --- | --- |
+| ✅ | 백업 기능 | `backup` → 타임스탬프가 붙은 zip 파일 | [10-3](#10-3-백업-기능) |
+| ✅ | 반복 내역 기능 | `recurring add/list/apply` (윤년·중복 처리) | [10-4](#10-4-반복-내역-기능) |
+| ✅ | 출력 테이블 정렬 | 한글 너비를 고려한 표, `formatters.py` 분리 | [10-2](#10-2-출력-테이블-정렬) |
+| ✅ | 저장 원자성 강화 | 임시 파일 + rename 교체, 실패 상황 검증 | [10-1](#10-1-저장-원자성-강화) |
 
 ## 목차
 
@@ -17,6 +65,7 @@
 7. [타입 힌트](#7-타입-힌트)
 8. [스트리밍과 성능](#8-스트리밍과-성능)
 9. [알려진 제한 사항](#9-알려진-제한-사항)
+10. [보너스 과제](#10-보너스-과제)
 
 ---
 
@@ -52,7 +101,7 @@ python -m budget_app summary --month 2024-01     # 월별 요약
 | 거래 삭제 | `delete --id <id>` | 옵션 |
 | 내보내기 | `export --out <csv> [--month] [--from] [--to]` | 옵션 |
 | 가져오기 | `import --from <csv>` | 옵션 |
-| 백업 (보너스과제) | `backup` | - |
+| 백업 (보너스) | `backup` | - |
 | 반복 내역 (보너스) | `recurring add` / `recurring list` / `recurring apply --month YYYY-MM` | add는 대화형, apply는 옵션 |
 
 - 모든 명령은 `--help`로 사용법을 볼 수 있습니다. (예: `python -m budget_app budget set --help`)
@@ -408,9 +457,8 @@ budget_app/
     ├── cli.py               # 명령 해석, 입력, 출력
     ├── services.py          # 가계부 규칙
     ├── repository.py        # 파일 읽기/쓰기
-    ├── models.py            # Transaction 데이터 구조
+    ├── models.py            # Transaction, RecurringRule 데이터 구조
     ├── validators.py        # 입력 검증, AppError
-    ├── decorators.py        # 예외 처리, 실행 시간 로그
     ├── decorators.py        # 예외 처리, 실행 시간 로그
     └── formatters.py        # 표 출력 형식 (열 정렬)
 ```
@@ -426,6 +474,9 @@ budget_app/
 | 저장소 (`repository.py`) | JSONL/CSV 읽기·쓰기, 파일 자동 생성, 원자적 교체, id 번호 | 다른 파일의 데이터가 필요한 규칙 |
 | 모델 (`models.py`) | 데이터 모양과 딕셔너리 변환 | 검증, 저장 |
 
+<details>
+<summary><b>호출 흐름 예시: category remove</b></summary>
+
 ```text
 cmd_category_remove            ← @handle_errors, @measure_time
  ├─ input("삭제할 카테고리명: ")                     [CLI]
@@ -436,13 +487,16 @@ cmd_category_remove            ← @handle_errors, @measure_time
      └─ CategoryStore.remove()                      [저장소] 임시 파일 교체
 ```
 
+</details>
+
 ### 6-4. 주요 클래스
 
 | 클래스 | 역할 |
 | --- | --- |
 | `Transaction` | 거래 1건 데이터 구조 (`@dataclass`) |
-| `TransactionRepository` / `CategoryStore` / `BudgetStore` | 파일별 저장소 |
-| `LedgerService` | 저장소 3개를 조합한 가계부 규칙 |
+| `RecurringRule` | 반복 내역 규칙 1건 (`@dataclass`, 보너스) |
+| `TransactionRepository` / `CategoryStore` / `BudgetStore` / `RecurringStore` | 파일별 저장소 |
+| `LedgerService` | 저장소 4개를 조합한 가계부 규칙 |
 | `MonthlySummary` | 요약 결과. 잔액·사용률·초과 여부는 `@property`로 계산 |
 | `AppError` | 원인(`message`)과 힌트(`hint`)를 담는 사용자 정의 예외 |
 
@@ -450,11 +504,12 @@ cmd_category_remove            ← @handle_errors, @measure_time
 
 | 공통 관심사 | 분리 방법 | 사용처 |
 | --- | --- | --- |
-| 예외 → `[오류]`/`[힌트]` + 종료 코드 | `@handle_errors` 데코레이터 | 명령 함수 12개 전부 |
-| 실행 시간 로그 | `@measure_time` 데코레이터 | 명령 함수 12개 전부 |
-| 값 검증 | `validators.py` 함수 | add, update, budget, search, export, import |
-| 틀리면 다시 묻기 | `_ask(prompt, 검증함수)` | add |
+| 예외 → `[오류]`/`[힌트]` + 종료 코드 | `@handle_errors` 데코레이터 | 명령 함수 16개 전부 |
+| 실행 시간 로그 | `@measure_time` 데코레이터 | 명령 함수 16개 전부 |
+| 값 검증 | `validators.py` 함수 | add, update, budget, search, export, import, recurring |
+| 틀리면 다시 묻기 | `_ask(prompt, 검증함수)` | add, recurring add |
 | 조건 필터 | `filter_transactions()` 제너레이터 | search, summary, export |
+| 표 출력 | `formatters.format_table()` | list, search, update, recurring |
 
 명령 함수에는 `try/except`가 없습니다. 오류는 `AppError`로 발생시키고 데코레이터 한 곳에서 처리합니다. 검증은 데코레이터로 만들지 않았는데, 실패했을 때의 동작이 명령마다 달라서(add는 다시 묻기, import는 그 행 건너뛰기) **호출하는 쪽이 처리 방법을 고르도록** 함수로 분리했습니다.
 
@@ -464,49 +519,17 @@ cmd_category_remove            ← @handle_errors, @measure_time
 
 모든 함수의 매개변수와 반환값에 타입 힌트를 붙여 **무엇을 넣으면 무엇이 나오는지**를 코드에 적었습니다.
 
-### 7-1. 입력과 출력 타입이 다른 함수
+| 코드 | 약속(계약) | 얻은 효과 |
+| --- | --- | --- |
+| `validate_amount(value: str) -> int` | 입력받은 글자를 넣으면 검증된 **정수**가 나온다 | 호출하는 쪽에서 `int()`로 다시 바꿀 필요가 없음 |
+| `add_transaction(..., amount: int)` | 이미 검증한 정수를 넘긴다 | **누가 검증하는지** 시그니처만 보고 앎 |
+| `update_transaction(..., amount: str \| None)` | 검증 전 글자를 넘기면 메서드가 검증한다. `None`은 "바꾸지 않음" | 같은 금액이라도 넘길 값이 헷갈리지 않음 |
+| `get_amount(month: str) -> int \| None` | 예산이 없으면 `None` | `None` 확인을 강제해 예산 0원 착각, 0으로 나누기를 막음 |
+| `iter_all() -> Iterator[Transaction]` | 리스트가 아니라 **한 번만 순회**하는 제너레이터 | `len()`이나 인덱스를 쓰는 실수를 막음 |
+| `handle_errors(func: Callable[..., int])` | 데코레이터를 붙일 함수는 종료 코드(`int`)를 돌려준다 | 명령 함수 16개가 모두 `-> int` |
+| `filter_transactions(..., *, month=None, ...)` | `*` 뒤는 `month="2024-01"`처럼 **이름을 붙여야만** 넘길 수 있다 | 조건 순서 실수를 막고, 조건을 추가해도 기존 호출을 고치지 않음 |
 
-```python
-def validate_amount(value: str) -> int:
-```
-
-입력받은 글자를 넣으면 검증된 정수가 나옵니다. 호출하는 쪽은 `int()`로 다시 바꿀 필요가 없습니다.
-
-### 7-2. 누가 검증하는지 드러내는 계약
-
-```python
-def add_transaction(self, date: str, tx_type: str, category: str, amount: int, ...) -> Transaction:
-def update_transaction(self, transaction_id: str, *, amount: str | None = None, ...) -> Transaction:
-```
-
-`add_transaction`은 **이미 검증된 정수**(`int`)를 받고, `update_transaction`은 **검증 전 글자**(`str`)를 받아 직접 검증합니다. `None`은 "이 항목은 바꾸지 않음"이라는 뜻입니다.
-
-### 7-3. 값이 없을 수 있음을 드러내기
-
-```python
-def get_amount(self, month: str) -> int | None:      # 예산이 없으면 None
-```
-
-호출하는 쪽이 `if summary.budget is not None:`으로 반드시 확인하게 되어, 예산 없는 달을 0원으로 착각하거나 0으로 나누는 실수를 막습니다.
-
-### 7-4. 제너레이터와 함수 계약
-
-```python
-def iter_all(self) -> Iterator[Transaction]:                       # 한 번만 순회 가능한 제너레이터
-def handle_errors(func: Callable[..., int]) -> Callable[..., int]:  # 명령 함수는 종료 코드(int)를 반환
-```
-
-### 7-5. 키워드 전용 인자로 순서 실수 막기
-
-```python
-def filter_transactions(transactions: Iterable[Transaction], *, month: str | None = None, ...) -> Iterator[Transaction]:
-```
-
-조건이 모두 `str | None`이라 순서가 바뀌어도 알아차리기 어렵습니다. `*` 뒤는 `month="2024-01"`처럼 이름을 붙여야만 넘길 수 있게 했습니다. 그래서 `summary`용 `month` 조건을 나중에 추가했을 때도 기존 `search` 코드는 고치지 않았습니다.
-
-### 7-6. 얻은 이점
-
-함수를 열어 보지 않고도 사용법을 알 수 있고, VS Code 자동완성과 타입 표시가 정확해지며, `None` 같은 빠뜨리기 쉬운 경우가 드러납니다.
+**정리:** 함수를 열어 보지 않고도 사용법을 알 수 있고, VS Code 자동완성과 타입 표시가 정확해지며, `None` 같은 빠뜨리기 쉬운 경우가 드러납니다.
 
 ---
 
@@ -583,7 +606,9 @@ transactions.jsonl → read_jsonl() → iter_all() → filter_transactions() →
 
 ### 10-1. 저장 원자성 강화
 
-update, delete, 카테고리 삭제, 같은 달의 예산 변경은 모두 `write_jsonl_atomic()`으로 저장합니다.
+> **요약:** update, delete처럼 파일을 다시 쓰는 작업은 임시 파일에 전부 쓴 뒤 rename으로 원본과 한 번에 교체합니다. 도중에 실패해도 원본은 그대로 남습니다.
+
+update, delete, 카테고리 삭제, 같은 달의 예산 변경, 반복 내역 생성 기록은 모두 `write_jsonl_atomic()`으로 저장합니다.
 
 1. 원본을 한 줄씩 읽으며 바뀐 내용을 임시 파일(`transactions.jsonl.tmp`)에 씁니다.
 2. 모두 쓰면 `Path.replace()`(= `os.replace`, rename)로 원본과 **한 번에 교체**합니다.
@@ -605,60 +630,47 @@ PS D:\budget_app> python test_atomic.py
 <summary><b>확인용 스크립트 보기</b></summary>
 
 ```python
-import unicodedata
-from collections.abc import Sequence
+from pathlib import Path
 
 from budget_app.models import Transaction
+from budget_app.repository import TransactionRepository, write_jsonl_atomic
 
-# 거래 표의 열 이름과 정렬 방향 ("<" 왼쪽 정렬, ">" 오른쪽 정렬)
-TRANSACTION_HEADERS: list[str] = ["ID", "날짜", "타입", "카테고리", "금액", "메모"]
-TRANSACTION_ALIGNS: list[str] = ["<", "<", "<", "<", ">", "<"]
+# 테스트용 저장소에 거래 3건 만들기
+repo = TransactionRepository(Path("atomic_test"))
+for day in range(1, 4):
+    repo.add(Transaction(
+        id=repo.next_id(), type="expense", date=f"2024-05-0{day}",
+        amount=day * 1000, category="food",
+    ))
 
-
-def display_width(text: str) -> int:
-    """터미널 화면에서 차지하는 칸 수. 한글처럼 넓은 글자는 2칸으로 센다."""
-    return sum(2 if unicodedata.east_asian_width(char) in ("W", "F") else 1 for char in text)
-
-
-def pad(text: str, width: int, align: str = "<") -> str:
-    """화면 너비가 width칸이 되도록 공백을 채운다."""
-    space = " " * (width - display_width(text))
-    return space + text if align == ">" else text + space
+before = repo.path.read_text(encoding="utf-8")
+print("저장 전 거래 수:", len(before.splitlines()))
 
 
-def format_table(
-    headers: Sequence[str],
-    rows: Sequence[Sequence[str]],
-    aligns: Sequence[str],
-) -> str:
-    """헤더, 구분선, 행들을 열 너비에 맞춰 정렬한 표 글자를 만든다."""
-    widths = [display_width(header) for header in headers]
-    for row in rows:
-        for index, cell in enumerate(row):
-            widths[index] = max(widths[index], display_width(cell))
-
-    def make_line(cells: Sequence[str]) -> str:
-        padded = [pad(cell, widths[index], aligns[index]) for index, cell in enumerate(cells)]
-        return " | ".join(padded).rstrip()
-
-    separator = "-+-".join("-" * width for width in widths)
-    lines = [make_line(headers), separator]
-    lines.extend(make_line(row) for row in rows)
-    return "\n".join(lines)
+def broken_records():
+    """금액을 모두 999999로 바꿔 쓰다가, 세 번째 줄에서 일부러 오류를 낸다."""
+    for index, transaction in enumerate(repo.iter_all()):
+        if index == 2:
+            raise RuntimeError("세 번째 줄을 쓰다가 일부러 낸 오류")
+        yield {**transaction.to_dict(), "amount": 999999}
 
 
-def format_transactions(transactions: Sequence[Transaction]) -> str:
-    """거래 목록을 표 글자로 만든다."""
-    rows = [
-        [t.id, t.date, t.type, t.category, f"{t.amount:,}", t.memo]
-        for t in transactions
-    ]
-    return format_table(TRANSACTION_HEADERS, rows, TRANSACTION_ALIGNS)
+try:
+    write_jsonl_atomic(repo.path, broken_records())
+except RuntimeError as error:
+    print("오류 발생:", error)
+
+after = repo.path.read_text(encoding="utf-8")
+temp_path = repo.path.with_name(repo.path.name + ".tmp")
+print("원본이 그대로인가?", before == after)
+print("임시 파일이 남아 있나?", temp_path.exists())
 ```
 
 </details>
 
 ### 10-2. 출력 테이블 정렬
+
+> **요약:** `list`, `search`, `update`, `recurring` 결과를 열이 맞춰진 표로 출력합니다. 표를 만드는 코드는 `formatters.py`로 분리했습니다.
 
 `list`, `search`, `update`의 결과를 헤더와 구분선이 있는 표로 출력합니다. 외부 라이브러리 없이 문자열 정렬로 구현했습니다.
 
@@ -688,6 +700,8 @@ TX-000003 | 2024-01-12 | expense | transport |    20,000 | 버스
 
 ### 10-3. 백업 기능
 
+> **요약:** `backup` 한 번으로 저장 파일 4개를 타임스탬프가 붙은 zip 파일 하나로 백업하고, 압축을 풀어 덮어쓰면 그 시점으로 복구할 수 있습니다.
+
 ```text
 $ python -m budget_app backup
 [완료] 백업 파일: data\backups\backup_20261227_122656.zip
@@ -707,7 +721,9 @@ $ python -m budget_app backup
 
 ![타임스탬프가 붙은 백업 zip 파일 목록](docs/images/08_backup_folder.png)
 
-![백업 zip 안에 들어 있는 저장 파일 3개](docs/images/09_backup_zip_inside.png)
+![백업 zip 안에 들어 있는 저장 파일](docs/images/09_backup_zip_inside.png)
+
+(반복 내역 기능을 추가하기 전에 찍은 화면이라 파일이 3개입니다. 지금은 `recurring.jsonl`까지 4개가 들어갑니다.)
 
 **복구 방법**
 
@@ -719,6 +735,8 @@ $ python -m budget_app backup
 ![거래를 삭제한 뒤 백업으로 복구한 화면](docs/images/10_backup_restore.png)
 
 ### 10-4. 반복 내역 기능
+
+> **요약:** 월급, 월세 같은 반복 내역을 규칙으로 등록해 두고, `recurring apply --month`로 원하는 달의 거래를 한 번에 생성합니다.
 
 월급, 월세처럼 매달 반복되는 내역을 **규칙**으로 등록해 두고, 원하는 달에 규칙대로 거래를 생성합니다.
 
