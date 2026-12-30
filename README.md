@@ -2,7 +2,7 @@
 
 **터미널에서 쓰는 Python 가계부 프로그램**입니다. 수입과 지출을 기록하고, 검색하고, 월별로 요약합니다.
 
-**웹에서 바로 쓰기:** <https://rukimarineo1gi-kangminji.github.io/budget_app/>
+**웹에서 바로 쓰기:** <https://kmj617.github.io/budget_app/>
 
 - Python 3.10 이상, **표준 라이브러리만 사용** (`pip install` 불필요)
 - JSONL 파일 4개에 영구 저장, 거래 파일은 제너레이터로 **한 줄씩 스트리밍**
@@ -79,7 +79,7 @@ python -m budget_app summary --month 2024-01     # 월별 요약
 
 ### 웹 화면 — `index.html`
 
-<https://rukimarineo1gi-kangminji.github.io/budget_app/>에 접속하면 설치 없이 바로 쓸 수 있습니다. PC와 휴대폰에서 모두 됩니다.
+<https://kmj617.github.io/budget_app/>에 접속하면 설치 없이 바로 쓸 수 있습니다. PC와 휴대폰에서 모두 됩니다.
 
 - **저장:** 입력한 내용은 접속한 브라우저에만 저장되고, 인터넷으로 보내지 않습니다. 브라우저 데이터를 지우거나 Safari(아이폰 포함)에서 7일 넘게 방문하지 않으면 사라질 수 있으니, **설정 → 백업 파일 저장**으로 보관하세요. 다른 기기로 옮길 때도 이 파일을 씁니다.
 - **터미널과 함께 쓰기:** PC의 Chrome이나 Edge에서 **설정 → data 폴더 연결**을 누르고 이 프로젝트의 `data` 폴더를 고르면, 터미널과 같은 저장 파일을 보고 수정할 수 있습니다. `data` 폴더는 터미널에서 명령을 한 번 실행하면 생깁니다.
