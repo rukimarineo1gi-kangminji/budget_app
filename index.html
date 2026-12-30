@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 이 페이지는 어떤 외부 주소와도 통신하지 않는다. 아래 정책이 브라우저 수준에서 막는다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>가계부</title>
+<meta name="description" content="수입과 지출을 기록하고 월별로 요약하는 가계부입니다. 입력한 내용은 내 브라우저에만 저장됩니다.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181f1c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317694d'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f1f5f3; --surface: #ffffff; --ink: #15201b; --sub: #53625b; --line: #d8e1dc; --field: #87968f;
+  --accent: #17694d; --on-accent: #ffffff; --soft: #dbebe3; --income: #1a5fa6; --danger: #b3362a; --on-danger: #ffffff; --danger-soft: #f6dfda;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1412; --surface: #181f1c; --ink: #e6ede9; --sub: #9baba3; --line: #2b3531; --field: #6b7a73;
+    --accent: #62c49d; --on-accent: #0d1f18; --soft: #20382e; --income: #86baf0; --danger: #f29483; --on-danger: #2b0f0a; --danger-soft: #43251f;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1 { font-size: 24px; line-height: 1.3; letter-spacing: -0.02em; }
+h2 { font-size: 18px; line-height: 1.4; }
+.sub { color: var(--sub); font-size: 14px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 버튼과 입력 */
+button, input, select { font: inherit; color: inherit; }
+button, select, input:not([type="radio"]) {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--field); border-radius: 8px; background: var(--surface); max-width: 100%;
+}
+button { cursor: pointer; font-weight: 600; }
+button:hover { background: var(--soft); }
+button.primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.primary:hover { filter: brightness(1.08); }
+button.alert { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+button.plain { border-color: transparent; background: none; padding: 0 10px; color: var(--accent); white-space: nowrap; }
+button.plain:hover { background: var(--soft); }
+button.icon { display: inline-grid; place-items: center; width: 44px; padding: 0; border-color: transparent; background: none; }
+button.icon:hover { background: var(--soft); }
+button.danger { color: var(--danger); border-color: transparent; background: none; }
+button.danger:hover { background: var(--danger-soft); }
+button:disabled { cursor: default; color: var(--sub); background: none; border-color: var(--line); filter: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+option { font-size: 16px; font-weight: 400; background: var(--surface); }
+::placeholder { color: var(--sub); opacity: 1; }
+
+/* 위쪽 메뉴 */
+.top { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top > div { max-width: 1120px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; gap: 8px 24px; min-height: 61px; }
+.brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: inherit; text-decoration: none; }
+nav { display: flex; gap: 4px; margin-right: auto; }
+nav a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 8px; color: var(--sub); font-weight: 600; text-decoration: none; }
+nav a:hover { color: var(--ink); }
+nav a[aria-current] { background: var(--soft); color: var(--accent); }
+nav .ico { display: none; }
+main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 72px; }
+
+/* 달 선택 */
+.month { display: flex; align-items: center; flex-wrap: wrap; margin: 0 0 16px -10px; }
+.month select { min-height: 48px; padding: 0 2px; border-color: transparent; background: transparent; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; cursor: pointer; field-sizing: content; }
+.month .plain { margin-left: 4px; }
+
+/* 요약 */
+.ledger { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 40px; align-items: start; }
+.summary { container-type: inline-size; }
+.summary h2 { margin: 32px 0 8px; }
+.hero { font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; font-size: 40px; font-size: clamp(22px, calc(158cqi / var(--n, 8)), 52px); white-space: nowrap; }
+.hero small { font-size: 0.55em; margin-left: 2px; letter-spacing: 0; }
+.budget { margin-top: 12px; display: grid; gap: 6px; }
+.budget > div:last-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.meter { height: 10px; border-radius: 5px; background: var(--soft); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.over .meter { background: var(--danger-soft); }
+.over .meter i { background: var(--danger); }
+.budget b, .budget .sub { display: block; }
+.over b { color: var(--danger); }
+.figures { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.figures dt { color: var(--sub); font-size: 14px; }
+.figures dd { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.cat { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; width: calc(100% + 16px); max-width: none; margin: 0 -8px; padding: 8px; border: 0; background: none; text-align: left; font-weight: 500; }
+.cat i { grid-column: 1 / -1; height: 10px; border-radius: 0 4px 4px 0; background: var(--accent); min-width: 2px; }
+.cat .num { font-weight: 600; }
+.cat[aria-pressed="true"] { background: var(--soft); }
+.cat::after { content: attr(data-tip); position: absolute; right: 8px; bottom: calc(100% - 4px); z-index: 1; padding: 4px 10px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; }
+.cat:focus-visible::after { opacity: 1; }
+@media (hover: hover) { .cat:hover::after { opacity: 1; } }
+
+/* 내역 */
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: clip; scroll-margin-top: 76px; }
+.filters select { padding: 0 8px; }
+.filters { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+.range { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.listhead { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; padding: 0 6px 6px 16px; border-bottom: 1px solid var(--line); min-height: 50px; }
+.listhead p { margin-right: auto; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.days > li { display: grid; grid-template-columns: 136px minmax(0, 1fr); }
+.day { margin: 0; padding: 10px 0 10px 16px; color: var(--sub); font-size: 14px; font-weight: 500; line-height: 24px; }
+.tx { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 10px 16px; border: 0; border-radius: 0; background: none; text-align: left; font-weight: 400; }
+.tx:focus-visible { outline-offset: -2px; }
+.tx b { display: block; font-weight: 600; }
+.tx small { display: block; color: var(--sub); font-size: 14px; }
+.tx .num { font-weight: 600; }
+.income { color: var(--income); }
+.days > li + li { border-top: 1px solid var(--line); }
+.flash { animation: flash 1.8s ease-out; }
+@keyframes flash { from { background: var(--soft); } }
+.empty { padding: 48px 24px; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.empty button { margin-top: 8px; }
+#more { display: block; margin: 12px auto; }
+
+/* 반복 내역, 설정, 다시 열기 */
+.panel { max-width: 720px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; margin-bottom: 16px; }
+.panel > p { margin-top: 6px; max-width: 60ch; }
+.panel > h2 + p { margin-top: 4px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.rows { margin-top: 16px; border-top: 1px solid var(--line); }
+.rows li { display: flex; align-items: center; gap: 4px 12px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rows li > :first-child { flex: 1; min-width: 0; }
+.rows .danger { padding: 0 8px; margin-right: -8px; color: var(--sub); font-weight: 500; }
+.rows .danger:hover { color: var(--danger); }
+.rows small { display: block; color: var(--sub); font-size: 14px; }
+.inline { display: flex; gap: 8px; margin-top: 16px; }
+.inline input { flex: 1; min-width: 0; }
+
+#view-settings { display: grid; grid-template: auto 1fr / repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+#view-settings .panel { max-width: none; margin: 0; }
+#view-settings .panel:first-child { grid-row: span 2; }
+
+/* 입력 창 */
+dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgb(8 14 11 / 0.55); }
+dialog form { display: grid; gap: 16px; padding: 20px 24px 24px; }
+dialog header { display: flex; align-items: center; justify-content: space-between; margin-right: -12px; }
+.fieldname, legend { padding: 0; font-size: 14px; font-weight: 600; color: var(--sub); }
+label.field { display: grid; gap: 6px; }
+label.field input, label.field select { width: 100%; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.won { position: relative; }
+.won input { font-size: 26px; font-weight: 700; min-height: 56px; text-align: right; padding-right: 44px; }
+.won::after { content: "원"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--sub); font-size: 18px; }
+.pick { position: relative; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pick span { display: grid; place-items: center; min-height: 42px; padding: 0 14px; border-radius: 8px; font-weight: 600; }
+.pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 11px; background: var(--bg); }
+.segmented span { color: var(--sub); }
+.segmented input:checked + span { background: var(--accent); color: var(--on-accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chips span { border: 1px solid var(--field); font-weight: 500; }
+.chips input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.error { color: var(--danger); font-weight: 600; white-space: pre-line; }
+.error:empty { display: none; }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.buttons .danger { margin-right: auto; }
+.buttons .primary { min-width: 96px; }
+
+/* 알림 */
+#msg { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(560px, calc(100vw - 32px)); max-height: 50vh; overflow: auto; padding: 4px 4px 4px 18px; border-radius: 10px; background: var(--ink); color: var(--bg); white-space: pre-line; box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); }
+#msg.error { background: #a13226; color: #ffffff; font-weight: 500; }
+#msg button:hover { background: rgb(128 128 128 / 0.3); }
+
+@media (max-width: 900px) {
+  .ledger { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  #view-settings { grid-template: none / minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .top > div { padding: 4px 16px; min-height: 52px; }
+  nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+  nav a { flex-direction: column; gap: 2px; min-height: 54px; padding: 4px; font-size: 13px; }
+  nav a[aria-current] { background: none; }
+  nav .ico { display: block; width: 24px; height: 24px; }
+  #add { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); min-height: 52px; padding: 0 20px 0 16px; border-radius: 26px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+  main { padding: 12px 16px calc(152px + env(safe-area-inset-bottom)); }
+  .sheet { margin: 0 -16px; border-width: 1px 0; border-radius: 0; }
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filters input[name="q"] { grid-column: 1 / -1; }
+  .filters select { padding: 0 6px; }
+  .days > li { grid-template-columns: minmax(0, 1fr); }
+  .day { padding: 12px 16px 0; }
+  .month { flex-wrap: nowrap; }
+  body:not([data-view="ledger"]) #add { display: none; }
+  .panel { padding: 20px 16px; }
+  #msg { bottom: calc(142px + env(safe-area-inset-bottom)); }
+  dialog:not(#ask) { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  dialog form { padding: 12px 16px 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h12m0 0-3-3m3 3-3 3M20 13v2a3 3 0 0 1-3 3H5m0 0 3 3m-3-3 3-3"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8m6 0h2M4 17h2m6 0h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+
+<header class="top"><div>
+  <a class="brand" href="#ledger">가계부</a>
+  <span id="where" class="sub" hidden></span>
+  <nav aria-label="화면 이동">
+    <a href="#ledger"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>내역</a>
+    <a href="#recurring"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>반복 내역</a>
+    <a href="#settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>설정</a>
+  </nav>
+  <button id="add" class="primary" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>거래 추가</button>
+</div></header>
+
+<main>
+  <noscript><p>이 가계부를 쓰려면 JavaScript를 켜야 합니다.</p></noscript>
+
+  <section id="start" class="panel" hidden>
+    <h1>가계부 열기</h1>
+    <p id="startText"></p>
+    <div class="actions">
+      <button id="reopen" class="primary" type="button"></button>
+      <button id="startPick" type="button">다른 폴더 선택</button>
+      <button id="startBrowser" type="button">이 브라우저의 가계부 쓰기</button>
+    </div>
+  </section>
+
+  <div id="monthBar" class="month" role="group" aria-label="조회할 달" hidden>
+    <button id="prev" class="icon" type="button" aria-label="이전 달"><svg class="ico" aria-hidden="true"><use href="#i-left"/></svg></button>
+    <select id="year" aria-label="연도"></select>
+    <select id="monthNo" aria-label="월"></select>
+    <button id="next" class="icon" type="button" aria-label="다음 달"><svg class="ico" aria-hidden="true"><use href="#i-right"/></svg></button>
+    <button id="thisMonth" class="plain" type="button">이번 달로</button>
+  </div>
+
+  <div id="view-ledger" class="ledger" hidden>
+    <section class="summary">
+      <h1 id="pageTitle" class="sr"></h1>
+      <p class="sub">지출</p>
+      <p id="sumExpense" class="hero"></p>
+      <div id="budget" class="budget">
+        <div class="meter" aria-hidden="true"><i></i></div>
+        <div><p id="budgetText"></p><button id="editBudget" class="plain" type="button"></button></div>
+      </div>
+      <dl class="figures">
+        <div><dt>수입</dt><dd id="sumIncome"></dd></div>
+        <div><dt>잔액</dt><dd id="sumBalance"></dd></div>
+      </dl>
+      <h2>카테고리별 지출</h2>
+      <ul id="cats"></ul>
+    </section>
+
+    <section id="sheet" class="sheet" aria-label="거래 내역">
+      <form id="filters" class="filters" role="search">
+        <input name="q" type="search" placeholder="메모나 태그 검색" aria-label="메모나 태그 검색">
+        <select name="period" aria-label="기간"><option value="month">선택한 달</option><option value="all">전체 기간</option><option value="range">기간 지정</option></select>
+        <select name="type" aria-label="수입과 지출"><option value="">수입·지출</option><option value="expense">지출만</option><option value="income">수입만</option></select>
+        <select name="category" aria-label="카테고리"></select>
+        <div class="range" hidden><input name="from" type="date" aria-label="시작 날짜"><span aria-hidden="true">~</span><input name="to" type="date" aria-label="끝 날짜"></div>
+      </form>
+      <div class="listhead">
+        <p id="count" class="sub" role="status"></p>
+        <button id="clear" class="plain" type="button" hidden>조건 지우기</button>
+        <button id="exportCsv" class="plain" type="button">CSV로 저장</button>
+      </div>
+      <ul id="days" class="days"></ul>
+      <button id="more" type="button" hidden>더 보기</button>
+      <div id="empty" class="empty" hidden></div>
+    </section>
+  </div>
+
+  <section id="view-recurring" class="panel" hidden>
+    <h1>반복 내역</h1>
+    <p class="sub">월급이나 월세처럼 매달 같은 내역을 등록해 두면, 원하는 달에 한 번에 넣을 수 있습니다.</p>
+    <ul id="rules" class="rows"></ul>
+    <div class="actions">
+      <button id="applyRules" class="primary" type="button"></button>
+      <button id="addRule" type="button">반복 내역 등록</button>
+    </div>
+  </section>
+
+  <div id="view-settings" hidden>
+    <section class="panel">
+      <h2>카테고리</h2>
+      <p class="sub">쓰고 있는 카테고리는 삭제할 수 없습니다.</p>
+      <ul id="catList" class="rows"></ul>
+      <form id="catForm" class="inline"><input name="name" aria-label="새 카테고리 이름" placeholder="새 카테고리 이름" required><button>추가</button></form>
+    </section>
+    <section class="panel">
+      <h2>저장 위치</h2>
+      <p id="storeText"></p>
+      <p id="folderHelp" class="sub"></p>
+      <div class="actions">
+        <button id="pickFolder" type="button"></button>
+        <button id="useBrowser" type="button">이 브라우저의 가계부로 바꾸기</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>백업과 가져오기</h2>
+      <p class="sub">백업 파일에는 거래, 카테고리, 예산, 반복 내역이 모두 들어 있어서 다른 기기로 옮길 때 쓸 수 있습니다.</p>
+      <div class="actions">
+        <button id="saveBackup" type="button">백업 파일 저장</button>
+        <button id="loadBackup" type="button">백업 불러오기</button>
+        <button id="importCsv" type="button">CSV로 거래 가져오기</button>
+      </div>
+      <input id="backupFile" type="file" accept=".json,application/json" hidden>
+      <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
+    </section>
+  </div>
+</main>
+
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form id="editorForm">
+    <header><h2 id="editorTitle"></h2><button class="icon" type="button" data-close aria-label="닫기"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <fieldset><legend class="sr">수입 또는 지출</legend><div class="segmented">
+      <label class="pick"><input type="radio" name="type" value="expense" checked><span>지출</span></label>
+      <label class="pick"><input type="radio" name="type" value="income"><span>수입</span></label>
+    </div></fieldset>
+    <label class="field"><span class="fieldname">금액</span><span class="won"><input name="amount" inputmode="numeric" autocomplete="off" required autofocus></span></label>
+    <label class="field" id="dateField"><span class="fieldname">날짜</span><input name="date" type="date" required></label>
+    <label class="field" id="dayField"><span class="fieldname">매월 며칠 (그 달에 없는 날짜는 말일로 넣습니다)</span><select name="day"></select></label>
+    <fieldset><legend>카테고리</legend><div id="catChips" class="chips"></div></fieldset>
+    <label class="field"><span class="fieldname">메모 (선택)</span><input name="memo" autocomplete="off"></label>
+    <label class="field"><span class="fieldname">태그 (선택, 쉼표로 구분)</span><input name="tags" autocomplete="off"></label>
+    <p class="error" role="alert"></p>
+    <div class="buttons"><button id="removeTx" class="danger" type="button">삭제</button><button type="button" data-close>취소</button><button class="primary">저장</button></div>
+  </form>
+</dialog>
+
+<dialog id="budgetEditor" aria-labelledby="budgetTitle">
+  <form id="budgetForm">
+    <header><h2 id="budgetTitle"></h2><button class="icon" type="button" data-close aria-label="닫기"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <label class="field"><span class="fieldname">한 달 예산</span><span class="won"><input name="amount" inputmode="numeric" autocomplete="off" required autofocus></span></label>
+    <p class="error" role="alert"></p>
+    <div class="buttons"><button type="button" data-close>취소</button><button class="primary">저장</button></div>
+  </form>
+</dialog>
+
+<dialog id="ask" aria-labelledby="askText">
+  <form method="dialog">
+    <p id="askText" style="white-space: pre-line"></p>
+    <div class="buttons"><button value="">취소</button><button id="askYes" class="primary" value="yes"></button></div>
+  </form>
+</dialog>
+
+<div id="msg" role="status" hidden><span></span><button class="icon" type="button" aria-label="알림 닫기"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+
+<script>
+"use strict";
+// budget_app/ 의 파이썬 코드와 같은 파일 형식·같은 규칙을 사용한다.
+const $ = (id) => document.getElementById(id);
+const FILES = ["transactions", "categories", "budgets", "recurring"];
+const CSV_COLUMNS = ["date", "type", "category", "amount", "memo", "tags"];
+const PAGE = 50;
+
+let store = null;   // 현재 저장 위치
+let db = null;      // { transactions, categories, budgets, recurring }
+let month = "";     // 조회 중인 달 (YYYY-MM)
+let shown = PAGE;
+let editing = null; // 입력 창에서 다루는 대상
+let flash = null;   // 방금 저장해서 잠깐 강조할 거래 id
+
+// ── 검증 (validators.py) ──
+class AppError extends Error {}
+const pad = (n, size = 2) => String(n).padStart(size, "0");
+
+function validDate(value) {
+  const text = value.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m || +m[1] < 1 || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > lastDay(text.slice(0, 7)))
+    throw new AppError("날짜 형식이 올바르지 않습니다 (YYYY-MM-DD).");
+  return text;
+}
+function validType(value) {
+  const text = value.trim();
+  if (text !== "income" && text !== "expense") throw new AppError(`허용되지 않은 타입입니다: '${text}'`);
+  return text;
+}
+function validAmount(value) {
+  const text = value.trim();
+  if (!/^[+-]?\d+$/.test(text)) throw new AppError("금액은 숫자로만 입력하세요. 예: 15000");
+  const amount = Number(text);
+  if (amount <= 0) throw new AppError("금액은 0보다 커야 합니다.");
+  if (!Number.isSafeInteger(amount)) throw new AppError("금액이 너무 큽니다.");
+  return amount;
+}
+const hasCategory = (name) => db.categories.some((c) => c.name === name);
+function validCategory(value) {
+  const text = value.trim();
+  if (!text) throw new AppError("카테고리를 선택하세요.");
+  if (!hasCategory(text)) throw new AppError(`등록되지 않은 카테고리입니다: '${text}'`);
+  return text;
+}
+const parseTags = (value) => value.split(",").map((t) => t.trim()).filter(Boolean);
+function lastDay(yearMonth) {
+  const [y, m] = yearMonth.split("-").map(Number);
+  if (m === 2) return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28;
+  return [4, 6, 9, 11].includes(m) ? 30 : 31;
+}
+
+// ── 파일 내용 읽기 ──
+function decodeUtf8(buffer, label) {
+  // 깨진 글자를 읽어서 그대로 다시 저장하지 않도록, UTF-8이 아니면 멈춘다.
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer); }
+  catch { throw new AppError(`${label}을 UTF-8로 읽을 수 없습니다. UTF-8로 저장한 뒤 다시 시도하세요.`); }
+}
+const REQUIRED = {
+  transactions: ["id", "type", "date", "category"], categories: ["name"],
+  budgets: ["month"], recurring: ["id", "type", "category"],
+};
+function toRecord(name, r) {
+  // models.py의 from_dict처럼 필수 항목을 확인하고, 없는 선택 항목은 기본값으로 채운다.
+  const numbers = { categories: [], recurring: ["amount", "day"] }[name] ?? ["amount"];
+  for (const key of numbers) r[key] = Number(r[key]);
+  if (!REQUIRED[name].every((key) => typeof r[key] === "string") || !numbers.every((key) => Number.isSafeInteger(r[key])))
+    throw new Error("필수 항목이 없거나 형식이 다름");
+  if (name === "transactions" || name === "recurring") { r.memo = String(r.memo ?? ""); r.tags = Array.from(r.tags ?? [], String); }
+  if (name === "recurring") r.applied_months = Array.from(r.applied_months ?? [], String);
+  return r;
+}
+
+// ── 저장 위치: 브라우저 또는 data 폴더 ──
+const browserStore = {
+  mode: "browser",
+  defaults: ["식비", "교통", "주거", "생활", "월급", "기타"],
+  allow: async () => true,
+  read: async (name) => localStorage.getItem("budget_app." + name) ?? "",
+  write: async (name, text) => localStorage.setItem("budget_app." + name, text),
+};
+const folderStore = (dir) => ({
+  mode: "folder",
+  name: dir.name,
+  defaults: ["food", "transport", "rent", "etc"], // repository.py의 DEFAULT_CATEGORIES
+  async allow(ask) {
+    const option = { mode: "readwrite" };
+    if ((await dir.queryPermission(option)) === "granted") return true;
+    return ask && (await dir.requestPermission(option)) === "granted";
+  },
+  async read(name) {
+    try {
+      const file = await (await dir.getFileHandle(name + ".jsonl")).getFile();
+      return decodeUtf8(await file.arrayBuffer(), name + ".jsonl 파일");
+    } catch (error) {
+      if (error.name === "NotFoundError") return "";
+      throw error;
+    }
+  },
+  async write(name, text) {
+    // createWritable은 close()할 때 원본과 교체되므로 도중에 실패해도 원본이 남는다.
+    const out = await (await dir.getFileHandle(name + ".jsonl", { create: true })).createWritable();
+    try {
+      await out.write(text);
+      await out.close();
+    } catch (error) {
+      await out.abort().catch(() => {});
+      throw error;
+    }
+  },
+});
+
+let raw = {}; // 마지막으로 읽거나 쓴 내용
+async function load() {
+  const next = {}, texts = {};
+  for (const name of FILES) {
+    next[name] = [];
+    texts[name] = await store.read(name);
+    texts[name].split("\n").forEach((line, i) => {
+      if (!line.trim()) return;
+      try { next[name].push(toRecord(name, JSON.parse(line))); }
+      catch { throw new AppError(`저장 파일이 손상되었습니다: ${name}.jsonl (${i + 1}번째 줄)`); }
+    });
+  }
+  if (!next.categories.length) next.categories = store.defaults.map((name) => ({ name }));
+  const changed = FILES.some((name) => texts[name] !== raw[name]);
+  db = next;
+  raw = texts;
+  return changed;
+}
+async function save(name) {
+  const text = db[name].map((r) => JSON.stringify(r) + "\n").join("");
+  await store.write(name, text);
+  raw[name] = text;
+}
+
+// 모든 작업은 한 번에 하나씩 실행한다.
+let queue = Promise.resolve();
+const enqueue = (work) => (queue = queue.then(work).catch(fail));
+
+// 변경은 저장된 내용을 다시 읽은 뒤 적용한다(터미널이나 다른 탭에서 바꾼 내용을 덮어쓰지 않도록).
+const change = (work) => enqueue(async () => {
+  try {
+    if (!(await store.allow(true))) throw new AppError("폴더 접근을 허용해야 저장할 수 있습니다.");
+    await load();
+    notify(await work());
+    return true;
+  } catch (error) {
+    fail(error);
+    await load().catch(() => {});
+    return false;
+  } finally {
+    render();
+  }
+});
+function refresh() {
+  if (!db || document.querySelector("dialog[open]")) return;
+  enqueue(async () => {
+    // 바뀐 내용이 있을 때만 다시 그린다(누르려던 버튼이 사라지지 않도록).
+    if (db && (await store.allow(false)) && (await load())) render();
+  });
+}
+
+let msgTimer;
+function notify(text, isError = false) {
+  clearTimeout(msgTimer);
+  $("msg").firstElementChild.textContent = text;
+  $("msg").className = isError ? "error" : "";
+  $("msg").setAttribute("role", isError ? "alert" : "status");
+  $("msg").hidden = false;
+  if (!isError && !text.includes("\n")) msgTimer = setTimeout(() => { $("msg").hidden = true; }, 4000);
+}
+const REASONS = {
+  NotAllowedError: "폴더에 접근할 수 없습니다. 설정에서 폴더를 다시 연결하세요.",
+  NoModificationAllowedError: "파일을 저장할 수 없습니다. 다른 프로그램에서 열고 있다면 닫고 다시 시도하세요.",
+  QuotaExceededError: "저장 공간이 부족해서 저장하지 못했습니다.",
+  SecurityError: "브라우저가 저장 공간을 막고 있습니다. 쿠키나 사이트 데이터 차단 설정을 확인하세요.",
+};
+function fail(error) {
+  if (!(error instanceof AppError)) console.error(error);
+  const text = error instanceof AppError ? error.message : REASONS[error.name] ?? `파일을 읽거나 저장하지 못했습니다: ${error.message}`;
+  const line = document.querySelector("dialog[open] .error");
+  if (line) line.textContent = text;
+  else notify(text, true);
+  return false;
+}
+function ask(text, action, risky = false) {
+  const dialog = $("ask");
+  $("askText").textContent = text;
+  $("askYes").textContent = action;
+  $("askYes").className = risky ? "primary alert" : "primary";
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => { dialog.onclose = () => resolve(dialog.returnValue === "yes"); });
+}
+
+// ── 계산 (services.py) ──
+const nextNumber = (records, prefix) => records.reduce((max, r) => {
+  const n = r.id.startsWith(prefix) ? Number(r.id.slice(prefix.length)) : NaN;
+  return Number.isInteger(n) && n > max ? n : max;
+}, 0) + 1;
+const newestFirst = (a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+const total = (list, type) => list.reduce((sum, t) => (t.type === type ? sum + t.amount : sum), 0);
+
+const filterValues = () => Object.fromEntries(new FormData($("filters")));
+function filtered() {
+  const f = filterValues();
+  const q = f.q.trim().toLowerCase().replace(/^#/, "");
+  return db.transactions.filter((t) =>
+    (f.period !== "month" || t.date.startsWith(month)) &&
+    (f.period !== "range" || ((!f.from || t.date >= f.from) && (!f.to || t.date <= f.to))) &&
+    (!f.type || t.type === f.type) &&
+    (!f.category || t.category === f.category) &&
+    (!q || [t.memo, ...t.tags].some((text) => text.toLowerCase().includes(q)))
+  ).sort(newestFirst);
+}
+
+// ── 화면 ──
+const won = (n) => n.toLocaleString("ko-KR") + "원";
+const signed = (t) => (t.type === "income" ? "+" : "-") + won(t.amount);
+const monthName = (yearMonth) => `${Number(yearMonth.slice(0, 4))}년 ${Number(yearMonth.slice(5))}월`;
+const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "long", timeZone: "UTC" });
+function dayName(date) {
+  const [y, m, d] = date.split("-").map(Number);
+  const time = new Date(date + "T00:00:00Z");
+  const name = `${m}월 ${d}일${isNaN(time) ? "" : " " + weekday.format(time)}`;
+  return date.startsWith(month) ? name : `${y}년 ${name}`;
+}
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children); // 문자열은 텍스트로만 들어가므로 HTML로 해석되지 않는다.
+  return node;
+}
+
+const VIEWS = ["ledger", "recurring", "settings"];
+function showView() {
+  const hash = location.hash.slice(1);
+  const name = VIEWS.includes(hash) ? hash : "ledger";
+  for (const view of VIEWS) $("view-" + view).hidden = !db || view !== name;
+  document.body.dataset.view = name;
+  $("monthBar").hidden = !db || name === "settings";
+  $("add").hidden = !db;
+  $("start").hidden = Boolean(db) || !$("startText").textContent;
+  for (const link of document.querySelectorAll("nav a")) {
+    if (link.hash === "#" + name) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+function render() {
+  showView();
+  if (!db) return;
+
+  let minYear = Number(today().slice(0, 4)), maxYear = minYear;
+  const used = new Map(), spent = new Map(), inMonth = [];
+  for (const t of db.transactions) {
+    const year = Number(t.date.slice(0, 4));
+    if (year < minYear) minYear = year;
+    if (year > maxYear) maxYear = year;
+    used.set(t.category, (used.get(t.category) ?? 0) + 1);
+    if (!t.date.startsWith(month)) continue;
+    inMonth.push(t);
+    if (t.type === "expense") spent.set(t.category, (spent.get(t.category) ?? 0) + t.amount);
+  }
+  const income = total(inMonth, "income"), expense = total(inMonth, "expense");
+
+  // 달 선택
+  const shownYear = Number(month.slice(0, 4));
+  const first = Math.min(minYear, shownYear) - 1, last = Math.max(maxYear, shownYear) + 1;
+  $("year").replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => new Option(`${first + i}년`, first + i)));
+  $("year").value = shownYear;
+  $("monthNo").value = Number(month.slice(5));
+  $("thisMonth").hidden = month === today().slice(0, 7);
+  $("pageTitle").textContent = monthName(month) + " 가계부";
+
+  // 요약
+  const hero = expense.toLocaleString("ko-KR");
+  $("sumExpense").replaceChildren(hero, el("small", {}, "원"));
+  $("sumExpense").style.setProperty("--n", hero.length + 1);
+  $("sumIncome").textContent = won(income);
+  $("sumBalance").textContent = won(income - expense);
+  const budget = db.budgets.find((b) => b.month === month)?.amount;
+  $("budget").className = budget !== undefined && expense > budget ? "budget over" : "budget";
+  $("budget").firstElementChild.hidden = budget === undefined;
+  if (budget === undefined) $("budgetText").textContent = "정해 둔 예산이 없습니다.";
+  else {
+    const rate = (expense / budget) * 100;
+    $("budget").querySelector("i").style.width = Math.min(rate, 100) + "%";
+    $("budgetText").replaceChildren(
+      el("b", {}, expense > budget ? `${won(expense - budget)} 초과` : `${won(budget - expense)} 남음`),
+      el("span", { className: "sub" }, `예산 ${won(budget)}의 ${rate.toFixed(1)}% 사용`));
+  }
+  $("editBudget").textContent = budget === undefined ? "예산 정하기" : "예산 수정";
+
+  const ranked = [...spent].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const selected = filterValues();
+  $("cats").replaceChildren(...(ranked.length ? ranked.map(([name, sum]) => {
+    const bar = el("i");
+    bar.style.width = (sum / ranked[0][1]) * 100 + "%";
+    const tip = `지출의 ${((sum / expense) * 100).toFixed(1)}%`;
+    const button = el("button", {
+      type: "button", className: "cat", onclick: () => filterCategory(name),
+      ariaPressed: String(selected.category === name), ariaLabel: `${name} ${won(sum)}, ${tip}. 이 카테고리만 보기`,
+    }, el("span", {}, name), el("span", { className: "num" }, won(sum)), bar);
+    button.setAttribute("data-tip", tip);
+    return el("li", {}, button);
+  }) : [el("li", { className: "sub" }, "이 달에는 지출이 없습니다.")]));
+
+  const select = $("filters").elements.category, old = select.value;
+  select.replaceChildren(new Option("카테고리", ""), ...db.categories.map((c) => new Option(c.name, c.name)));
+  if (hasCategory(old)) select.value = old;
+
+  // 반복 내역
+  const waiting = db.recurring.filter((r) => !r.applied_months.includes(month));
+  $("rules").hidden = $("applyRules").hidden = !db.recurring.length;
+  $("rules").replaceChildren(...db.recurring.map((r) => {
+    if (r.category) used.set(r.category, (used.get(r.category) ?? 0) + 1);
+    const done = r.applied_months.includes(month) ? ` · ${Number(month.slice(5))}월에 넣음` : "";
+    return el("li", {},
+      el("span", {}, el("b", {}, r.memo || r.category), el("small", {}, `매월 ${r.day}일 · ${r.category}${done}`)),
+      el("span", { className: "num " + r.type }, signed(r)),
+      el("button", { type: "button", className: "danger", onclick: () => removeRule(r), ariaLabel: `${r.memo || r.category} 삭제` }, "삭제"));
+  }));
+  $("applyRules").disabled = !waiting.length;
+  $("applyRules").textContent = waiting.length ? `${monthName(month)}에 ${waiting.length}건 넣기` : `${monthName(month)}에 모두 넣었습니다`;
+
+  // 설정
+  $("catList").replaceChildren(...db.categories.map((c) => el("li", {}, el("span", {}, c.name),
+    used.has(c.name) ? el("small", {}, `${used.get(c.name)}건`)
+      : el("button", { type: "button", className: "danger", onclick: () => removeCategory(c.name), ariaLabel: `${c.name} 삭제` }, "삭제"))));
+  const inFolder = store.mode === "folder", canPick = "showDirectoryPicker" in window;
+  $("where").hidden = !inFolder;
+  $("where").textContent = inFolder ? `${store.name} 폴더` : "";
+  $("storeText").textContent = inFolder
+    ? `‘${store.name}’ 폴더에 저장하고 있습니다. 터미널 프로그램과 같은 파일입니다.`
+    : "이 브라우저에 저장하고 있어서 다른 기기에서는 보이지 않습니다. 브라우저 데이터를 지우거나 Safari에서 7일 넘게 방문하지 않으면 사라질 수 있으니, 가끔 백업 파일을 저장해 두세요.";
+  $("folderHelp").textContent = !canPick ? "터미널 프로그램의 data 폴더 연결은 PC의 Chrome이나 Edge에서 할 수 있습니다."
+    : inFolder ? "" : "프로젝트의 data 폴더를 연결하면 터미널 프로그램과 같은 가계부를 쓸 수 있습니다.";
+  $("pickFolder").hidden = !canPick;
+  $("pickFolder").textContent = inFolder ? "다른 폴더 연결" : "data 폴더 연결";
+  $("useBrowser").hidden = !inFolder;
+
+  renderList();
+}
+
+function renderList() {
+  const f = filterValues();
+  const list = filtered();
+  document.querySelector(".range").hidden = f.period !== "range";
+  const active = Boolean(f.q || f.type || f.category || f.period !== "month");
+  $("clear").hidden = !active;
+  $("filters").hidden = document.querySelector(".listhead").hidden = !db.transactions.length;
+  $("exportCsv").hidden = !list.length;
+  const income = total(list, "income"), expense = total(list, "expense");
+  $("count").textContent = [`${list.length}건`, active && expense && `지출 ${won(expense)}`, active && income && `수입 ${won(income)}`].filter(Boolean).join(" · ");
+
+  const days = new Map();
+  for (const t of list.slice(0, shown)) {
+    if (!days.has(t.date)) days.set(t.date, []);
+    days.get(t.date).push(t);
+  }
+  $("days").replaceChildren(...[...days].map(([date, items]) => el("li", {},
+    el("h3", { className: "day" }, dayName(date)),
+    el("ul", {}, ...items.map((t) => {
+      const detail = [t.memo && t.category, ...t.tags.map((x) => "#" + x)].filter(Boolean).join(" ");
+      const row = el("button", { type: "button", className: t.id === flash ? "tx flash" : "tx", onclick: () => openEditor("tx", t) },
+        el("span", {}, el("b", {}, t.memo || t.category), el("small", {}, detail)),
+        el("span", { className: "num " + t.type }, signed(t)));
+      row.setAttribute("aria-haspopup", "dialog");
+      return el("li", {}, row);
+    })))));
+  $("more").hidden = list.length <= shown;
+  renderEmpty(list.length === 0, active);
+}
+
+function renderEmpty(isEmpty, active) {
+  $("empty").hidden = !isEmpty;
+  if (!isEmpty) return;
+  const button = (text, onclick, className = "") => el("button", { type: "button", className, onclick }, text);
+  const recent = db.transactions.reduce((max, t) => (t.date > max ? t.date : max), "").slice(0, 7);
+  if (!db.transactions.length) $("empty").replaceChildren(
+    el("h2", {}, "아직 기록한 거래가 없습니다"),
+    el("p", { className: "sub" }, store.mode === "browser" ? "입력한 내용은 이 브라우저에만 저장되고, 인터넷으로 보내지 않습니다." : `‘${store.name}’ 폴더에 저장됩니다.`),
+    button("첫 거래 추가", () => openEditor("tx"), "primary"));
+  else if (active) $("empty").replaceChildren(
+    el("h2", {}, "조건에 맞는 거래가 없습니다"), button("조건 지우기", clearFilters));
+  else $("empty").replaceChildren(
+    el("h2", {}, `${monthName(month)}에는 거래가 없습니다`), button(`최근 내역이 있는 ${monthName(recent)} 보기`, () => setMonth(recent)));
+}
+
+// ── 달 이동, 검색 조건 ──
+function setMonth(next) {
+  month = next;
+  shown = PAGE;
+  render();
+}
+function moveMonth(step) {
+  const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1 + step;
+  if (index >= 12 && index < 120000) setMonth(`${pad(Math.floor(index / 12), 4)}-${pad((index % 12) + 1)}`);
+}
+$("monthNo").replaceChildren(...Array.from({ length: 12 }, (_, i) => new Option(`${i + 1}월`, i + 1)));
+$("prev").onclick = () => moveMonth(-1);
+$("next").onclick = () => moveMonth(1);
+$("year").onchange = $("monthNo").onchange = () => setMonth(`${pad($("year").value, 4)}-${pad($("monthNo").value)}`);
+$("thisMonth").onclick = () => setMonth(today().slice(0, 7));
+$("filters").onsubmit = (event) => event.preventDefault();
+$("filters").oninput = (event) => { shown = PAGE; event.target.name === "category" ? render() : renderList(); };
+$("more").onclick = () => { shown += PAGE; renderList(); };
+function clearFilters() {
+  $("filters").reset();
+  shown = PAGE;
+  render();
+}
+$("clear").onclick = clearFilters;
+function filterCategory(name) {
+  const f = $("filters").elements, again = f.category.value === name;
+  $("filters").reset();
+  if (!again) { f.type.value = "expense"; f.category.value = name; }
+  shown = PAGE;
+  render();
+  if (!again && matchMedia("(max-width: 900px)").matches) $("sheet").scrollIntoView();
+}
+
+// ── 입력 창 ──
+for (const button of document.querySelectorAll("[data-close]")) button.onclick = () => button.closest("dialog").close();
+for (const input of document.querySelectorAll(".won input")) input.oninput = () => {
+  // 숫자를 입력하는 동안 천 단위 쉼표를 넣는다. 다른 글자가 있으면 그대로 두고 저장할 때 알려준다.
+  if (!/^[\d,]*$/.test(input.value)) return;
+  let after = input.value.slice(input.selectionStart).replaceAll(",", "").length;
+  input.value = withCommas(input.value);
+  let pos = input.value.length;
+  while (after > 0) if (input.value[--pos] !== ",") after--;
+  if (input.value[pos - 1] === ",") pos--;
+  input.setSelectionRange(pos, pos);
+};
+const withCommas = (value) => String(value).replaceAll(",", "").replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+$)/g, ",");
+const formAmount = (value) => validAmount(value.replaceAll(",", ""));
+
+function onSubmit(id, handler) {
+  let busy = false; // 빠르게 두 번 눌러도 한 번만 저장한다.
+  $(id).onsubmit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    const line = event.target.querySelector(".error");
+    if (line) line.textContent = "";
+    try { await handler(Object.fromEntries(new FormData(event.target)), event.target); }
+    finally { busy = false; }
+  };
+}
+
+$("editorForm").elements.day.replaceChildren(...Array.from({ length: 31 }, (_, i) => new Option(`${i + 1}일`, i + 1)));
+function openEditor(kind, record) {
+  const form = $("editorForm"), f = form.elements;
+  form.reset();
+  form.querySelector(".error").textContent = "";
+  editing = { kind, id: record?.id, original: record && JSON.stringify(record) };
+  $("editorTitle").textContent = kind === "rule" ? "반복 내역 등록" : record ? "거래 수정" : "거래 추가";
+  $("dateField").hidden = f.date.disabled = kind === "rule";
+  $("dayField").hidden = f.day.disabled = kind !== "rule";
+  $("removeTx").hidden = !record;
+  $("catChips").replaceChildren(...db.categories.map((c) => el("label", { className: "pick" },
+    el("input", { type: "radio", name: "category", value: c.name, required: true, checked: c.name === record?.category }), el("span", {}, c.name))));
+  f.date.value = record?.date ?? today();
+  if (record) {
+    f.type.value = record.type;
+    f.amount.value = withCommas(record.amount);
+    f.memo.value = record.memo;
+    f.tags.value = record.tags.join(", ");
+  }
+  $("editor").showModal();
+}
+$("add").onclick = () => openEditor("tx");
+$("addRule").onclick = () => openEditor("rule");
+
+function findOriginal(records, id, original) {
+  // 삭제된 id는 다시 쓰일 수 있다. 화면에서 보던 내용과 다르면 엉뚱한 내역을 고치지 않도록 멈춘다.
+  const i = records.findIndex((r) => r.id === id);
+  if (i < 0) throw new AppError("이미 삭제된 내역입니다.");
+  if (JSON.stringify(records[i]) !== original) throw new AppError("그 사이에 다른 곳에서 바뀐 내역입니다. 닫고 다시 열어 확인하세요.");
+  return i;
+}
+onSubmit("editorForm", async (f) => {
+  const target = editing;
+  const ok = await change(async () => {
+    const type = validType(f.type), amount = formAmount(f.amount), category = validCategory(f.category ?? "");
+    const memo = f.memo.trim(), tags = parseTags(f.tags);
+    if (target.kind === "rule") {
+      const id = "RC-" + pad(nextNumber(db.recurring, "RC-"), 3);
+      db.recurring.push({ id, type, day: Number(f.day), amount, category, memo, tags, applied_months: [] });
+      await save("recurring");
+      return "반복 내역을 등록했습니다.";
+    }
+    const values = { type, date: validDate(f.date), amount, category, memo, tags };
+    const id = target.id ?? "TX-" + pad(nextNumber(db.transactions, "TX-"), 6);
+    if (target.id) {
+      const i = findOriginal(db.transactions, target.id, target.original);
+      db.transactions[i] = { ...db.transactions[i], ...values };
+    } else db.transactions.push({ id, ...values });
+    await save("transactions");
+    if (month !== values.date.slice(0, 7) && filterValues().period === "month") { month = values.date.slice(0, 7); shown = PAGE; }
+    flash = id;
+    return target.original ? "수정했습니다." : "추가했습니다.";
+  });
+  flash = null;
+  if (!ok) return;
+  $("editor").close();
+  document.querySelector(".tx.flash")?.focus({ preventScroll: true }); // 목록을 다시 그려서 잃은 포커스를 돌려놓는다.
+});
+$("removeTx").onclick = async () => {
+  const target = editing, t = JSON.parse(target.original);
+  if (!(await ask(`${dayName(t.date)}\n${t.memo || t.category} ${signed(t)}\n\n이 거래를 삭제할까요?`, "삭제", true))) return;
+  const ok = await change(async () => {
+    db.transactions.splice(findOriginal(db.transactions, target.id, target.original), 1);
+    await save("transactions");
+    return "삭제했습니다.";
+  });
+  if (ok) $("editor").close();
+};
+
+$("editBudget").onclick = () => {
+  const form = $("budgetForm");
+  form.reset();
+  form.querySelector(".error").textContent = "";
+  $("budgetTitle").textContent = monthName(month) + " 예산";
+  form.elements.amount.value = withCommas(db.budgets.find((b) => b.month === month)?.amount ?? "");
+  $("budgetEditor").showModal();
+};
+onSubmit("budgetForm", async (f) => {
+  const target = month;
+  const ok = await change(async () => {
+    const amount = formAmount(f.amount);
+    const old = db.budgets.find((b) => b.month === target);
+    if (old) old.amount = amount;
+    else db.budgets.push({ month: target, amount });
+    await save("budgets");
+    return `${monthName(target)} 예산을 저장했습니다.`;
+  });
+  if (ok) $("budgetEditor").close();
+});
+
+// ── 카테고리, 반복 내역 ──
+onSubmit("catForm", async (f, form) => {
+  const name = f.name.trim();
+  const ok = await change(async () => {
+    if (!name) throw new AppError("카테고리 이름을 입력하세요.");
+    if (hasCategory(name)) throw new AppError(`이미 등록된 카테고리입니다: '${name}'`);
+    db.categories.push({ name });
+    await save("categories");
+    return `'${name}' 카테고리를 추가했습니다.`;
+  });
+  if (ok) form.reset();
+});
+async function removeCategory(name) {
+  if (!(await ask(`'${name}' 카테고리를 삭제할까요?`, "삭제", true))) return;
+  change(async () => {
+    if ([...db.transactions, ...db.recurring].some((r) => r.category === name)) throw new AppError(`'${name}' 카테고리를 쓰는 내역이 있어 삭제할 수 없습니다.`);
+    db.categories = db.categories.filter((c) => c.name !== name);
+    await save("categories");
+    return `'${name}' 카테고리를 삭제했습니다.`;
+  });
+}
+async function removeRule(rule) {
+  const original = JSON.stringify(rule);
+  if (!(await ask(`매월 ${rule.day}일 ${rule.memo || rule.category} ${signed(rule)}\n\n이 반복 내역을 삭제할까요? 이미 넣은 거래는 그대로 남습니다.`, "삭제", true))) return;
+  change(async () => {
+    db.recurring.splice(findOriginal(db.recurring, rule.id, original), 1);
+    await save("recurring");
+    return "반복 내역을 삭제했습니다.";
+  });
+}
+$("applyRules").onclick = () => {
+  const target = month;
+  change(async () => {
+    let number = nextNumber(db.transactions, "TX-"), created = 0;
+    const skipped = [];
+    for (const r of db.recurring) {
+      if (r.applied_months.includes(target)) continue;
+      if (!hasCategory(r.category)) { skipped.push(`${r.memo || r.category}: '${r.category}' 카테고리가 없어 건너뛰었습니다.`); continue; }
+      db.transactions.push({
+        id: "TX-" + pad(number++, 6), type: r.type, date: `${target}-${pad(Math.min(r.day, lastDay(target)))}`,
+        amount: r.amount, category: r.category, memo: r.memo, tags: [...r.tags],
+      });
+      r.applied_months.push(target);
+      created++;
+    }
+    if (created) { await save("transactions"); await save("recurring"); }
+    return [`${monthName(target)}에 ${created}건을 넣었습니다.`, ...skipped].join("\n");
+  });
+};
+
+// ── CSV와 백업 ──
+function parseCsv(text) {
+  // [{ line, cells }]를 돌려준다. 따옴표 안의 쉼표와 줄바꿈을 처리한다.
+  const rows = [];
+  let cells = [], cell = "", quoted = false, line = 1, start = 1;
+  const endRow = () => {
+    cells.push(cell);
+    if (cells.length > 1 || cells[0] !== "") rows.push({ line: start, cells });
+    cells = []; cell = "";
+  };
+  text = text.replace(/\r\n?/g, "\n");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\n") line++;
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"' && cell === "") quoted = true;
+    else if (c === ",") { cells.push(cell); cell = ""; }
+    else if (c === "\n") { endRow(); start = line; }
+    else cell += c;
+  }
+  if (cell !== "" || cells.length) endRow();
+  return rows;
+}
+const csvCell = (value) => (/[",\r\n]/.test(value) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
+function download(name, type, text) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  el("a", { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+$("exportCsv").onclick = () => {
+  const list = filtered();
+  const lines = list.map((t) => [t.date, t.type, t.category, t.amount, t.memo, t.tags.join(",")].map(csvCell).join(","));
+  // 앞의 BOM은 엑셀에서 한글이 깨지지 않게 한다.
+  download(filterValues().period === "month" ? `budget_${month}.csv` : "budget.csv", "text/csv", "\ufeff" + [CSV_COLUMNS.join(","), ...lines].join("\r\n") + "\r\n");
+  notify(`${list.length}건을 CSV로 저장했습니다.`);
+};
+$("saveBackup").onclick = () => {
+  download(`budget_backup_${today().replaceAll("-", "")}.json`, "application/json", JSON.stringify({ app: "budget_app", ...db }));
+  notify(`거래 ${db.transactions.length}건을 포함해 백업했습니다.`);
+};
+
+function onFile(buttonId, inputId, handler) {
+  $(buttonId).onclick = () => $(inputId).click();
+  $(inputId).onchange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try { await handler(await file.arrayBuffer()); }
+    catch (error) { fail(error); }
+    event.target.value = "";
+  };
+}
+onFile("loadBackup", "backupFile", async (buffer) => {
+  const next = {};
+  try {
+    const data = JSON.parse(decodeUtf8(buffer, "백업 파일"));
+    for (const name of FILES) next[name] = data[name].map((r) => toRecord(name, r));
+    next.transactions.forEach((t) => { validDate(t.date); validType(t.type); });
+  } catch { throw new AppError("이 앱에서 저장한 백업 파일이 아니거나 내용이 손상되었습니다."); }
+  const place = store.mode === "folder" ? `‘${store.name}’ 폴더의 가계부` : "이 브라우저의 가계부";
+  if (!(await ask(`${place}(거래 ${db.transactions.length}건)를 백업 내용(거래 ${next.transactions.length}건)으로 바꿀까요?\n\n지금 내용은 사라집니다.`, "바꾸기", true))) return;
+  await change(async () => {
+    Object.assign(db, next);
+    for (const name of FILES) await save(name);
+    month = startMonth();
+    return "백업을 불러왔습니다.";
+  });
+});
+onFile("importCsv", "csvFile", async (buffer) => {
+  const [head, ...rows] = parseCsv(decodeUtf8(buffer, "CSV 파일"));
+  const missing = CSV_COLUMNS.slice(0, 4).filter((c) => !head?.cells.includes(c));
+  if (missing.length) throw new AppError(`CSV 첫 줄에 필요한 열이 없습니다: ${missing.join(", ")}`);
+  const ready = [], skipped = [];
+  for (const { line, cells } of rows) {
+    const get = (name) => cells[head.cells.indexOf(name)] ?? "";
+    try {
+      const category = get("category").trim();
+      if (!category) throw new AppError("카테고리가 비어 있습니다.");
+      ready.push({ type: validType(get("type")), date: validDate(get("date")), amount: validAmount(get("amount")), category, memo: get("memo").trim(), tags: parseTags(get("tags")) });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      skipped.push(`${line}번째 줄: ${error.message}`);
+    }
+  }
+  const added = [...new Set(ready.map((t) => t.category))].filter((name) => !hasCategory(name));
+  if (added.length && !(await ask(`등록되지 않은 카테고리가 있습니다: ${added.join(", ")}\n\n카테고리를 추가하고 거래 ${ready.length}건을 가져올까요?`, "가져오기"))) return;
+  await change(async () => {
+    for (const name of added) if (!hasCategory(name)) db.categories.push({ name });
+    let number = nextNumber(db.transactions, "TX-");
+    for (const t of ready) db.transactions.push({ id: "TX-" + pad(number++, 6), ...t });
+    if (added.length) await save("categories");
+    if (ready.length) { await save("transactions"); month = ready.reduce((max, t) => (t.date > max ? t.date : max), "").slice(0, 7); }
+    const more = skipped.length > 8 ? [`외 ${skipped.length - 8}건`] : [];
+    return [`${ready.length}건을 가져왔습니다.` + (skipped.length ? ` ${skipped.length}건은 건너뛰었습니다.` : ""), ...skipped.slice(0, 8), ...more].join("\n");
+  });
+});
+
+// ── 저장 위치 열기 ──
+// 폴더 핸들은 localStorage에 넣을 수 없어 IndexedDB에 기억한다.
+function handleDb(mode, work) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("budget_app", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("handles");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      let request;
+      try { request = work(open.result.transaction("handles", mode).objectStore("handles")); }
+      catch (error) { open.result.close(); return reject(error); }
+      request.onsuccess = () => { resolve(request.result); open.result.close(); };
+      request.onerror = () => { reject(request.error); open.result.close(); };
+    };
+  });
+}
+function startMonth() {
+  // 이번 달 거래가 있으면 이번 달, 없으면 가장 최근 거래가 있는 달
+  const now = today().slice(0, 7);
+  const latest = db.transactions.reduce((max, t) => (t.date > max ? t.date : max), "").slice(0, 7);
+  return db.transactions.some((t) => t.date.startsWith(now)) ? now : latest || now;
+}
+async function openStore(next) {
+  const previous = store;
+  store = next;
+  try { await load(); }
+  catch (error) { store = previous; throw error; }
+  localStorage.setItem("budget_app.mode", next.mode);
+  month = startMonth();
+  shown = PAGE;
+  $("filters").reset();
+  render();
+}
+async function exists(promise) {
+  try { return await promise; }
+  catch (error) {
+    if (error.name === "NotFoundError" || error.name === "TypeMismatchError") return null;
+    throw error;
+  }
+}
+async function useFolder(picked) {
+  let dir = picked;
+  if (!(await exists(dir.getFileHandle("transactions.jsonl")))) {
+    // 프로젝트 폴더를 고른 경우 그 안의 data 폴더를 사용한다.
+    const inner = await exists(dir.getDirectoryHandle("data"));
+    if (inner && (await exists(inner.getFileHandle("transactions.jsonl")))) dir = inner;
+    else {
+      const here = dir.name === "data";
+      if (!(await ask(`‘${dir.name}’ 폴더에는 가계부 파일이 없습니다.\n\n${here ? "이 폴더에" : "이 안에 data 폴더를 만들어"} 새 가계부를 시작할까요?`, "새로 만들기"))) return;
+      if (!here) dir = await dir.getDirectoryHandle("data", { create: true });
+    }
+  }
+  await openStore(folderStore(dir));
+  await handleDb("readwrite", (s) => s.put(dir, "data")).catch(() => {}); // 기억하지 못해도 사용은 가능
+  location.hash = "ledger";
+}
+async function pickFolder() {
+  let dir;
+  try { dir = await showDirectoryPicker({ id: "budget-data", mode: "readwrite" }); }
+  catch (error) {
+    if (error.name !== "AbortError") fail(error); // AbortError는 선택 취소
+    return;
+  }
+  enqueue(() => useFolder(dir));
+}
+function showStart(dir, text) {
+  db = null;
+  $("startText").textContent = text;
+  $("reopen").hidden = !dir;
+  if (dir) $("reopen").textContent = `‘${dir.name}’ 폴더 열기`;
+  $("reopen").onclick = () => enqueue(async () => {
+    if (!(await folderStore(dir).allow(true))) throw new AppError("폴더 접근을 허용해야 열 수 있습니다.");
+    await useFolder(dir);
+  });
+  $("startPick").hidden = !("showDirectoryPicker" in window);
+  render();
+}
+$("pickFolder").onclick = $("startPick").onclick = pickFolder;
+$("useBrowser").onclick = $("startBrowser").onclick = () => enqueue(async () => {
+  await openStore(browserStore);
+  location.hash = "ledger";
+});
+
+$("msg").lastElementChild.onclick = () => { $("msg").hidden = true; };
+window.onhashchange = () => { showView(); scrollTo(0, 0); };
+window.onfocus = window.onstorage = refresh; // 터미널이나 다른 탭에서 바꾼 내용을 다시 읽는다.
+
+enqueue(async () => {
+  let dir = null;
+  try {
+    if (localStorage.getItem("budget_app.mode") !== "folder") return await openStore(browserStore);
+    dir = (await handleDb("readonly", (s) => s.get("data")).catch(() => null)) ?? null;
+    if (dir && (await folderStore(dir).allow(false))) return await useFolder(dir);
+    showStart(dir, dir ? "지난번에 연결한 폴더를 열려면 접근을 허용해 주세요." : "지난번에 연결한 폴더를 찾을 수 없습니다. 폴더를 다시 선택해 주세요.");
+  } catch (error) {
+    showStart(dir, "가계부를 열지 못했습니다.");
+    fail(error);
+  }
+});
+</script>
+</body>
+</html>
